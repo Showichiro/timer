@@ -1,5 +1,5 @@
 import { type PrimitiveAtom, useAtom } from "jotai";
-import { type FC, useEffect, useState } from "react";
+import { type FC, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import type { TimerType } from "../hooks/useTimerList";
@@ -23,6 +23,7 @@ const adjustments: ReadonlyArray<{ label: string; delta: number }> = [
 ];
 
 const MAX_TOTAL_SECONDS = 99 * 3600 + 59 * 60 + 59;
+const DISMISS_DRAG_PX = 90;
 
 const DEFAULT_COUNTDOWN_VALUE: TimerValue = {
   hours: 0,
@@ -57,7 +58,8 @@ type Props = {
 /**
  * Responsive edit sheet rendered via portal to avoid clipping inside
  * containing blocks (backdrop-blur, transform, overflow):
- * - Mobile (< md): half-modal bottom sheet
+ * - Mobile (< md): half-modal bottom sheet with swipe-down-to-dismiss
+ *   and pull-to-refresh suppression on iOS Safari
  * - Desktop (>= md): right-side drawer
  */
 export const EditSheet: FC<Props> = ({
@@ -76,14 +78,107 @@ export const EditSheet: FC<Props> = ({
   const [draftValue, setDraftValue] = useState<TimerValue>(
     defaultValues ?? DEFAULT_COUNTDOWN_VALUE,
   );
+  const [dragOffsetY, setDragOffsetY] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
+
+  const backdropRef = useRef<HTMLButtonElement>(null);
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const dragStartYRef = useRef<number | null>(null);
+  const dragOffsetYRef = useRef(0);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") onCloseRef.current();
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [onClose]);
+  }, []);
+
+  // Lock background page scroll and suppress iOS Safari pull-to-refresh while open.
+  useEffect(() => {
+    const html = document.documentElement;
+    const body = document.body;
+    const prevHtmlOverflow = html.style.overflow;
+    const prevBodyOverflow = body.style.overflow;
+    const prevHtmlOverscroll = html.style.overscrollBehavior;
+    const prevBodyOverscroll = body.style.overscrollBehavior;
+
+    html.style.overflow = "hidden";
+    body.style.overflow = "hidden";
+    html.style.overscrollBehavior = "none";
+    body.style.overscrollBehavior = "none";
+
+    return () => {
+      html.style.overflow = prevHtmlOverflow;
+      body.style.overflow = prevBodyOverflow;
+      html.style.overscrollBehavior = prevHtmlOverscroll;
+      body.style.overscrollBehavior = prevBodyOverscroll;
+    };
+  }, []);
+
+  // Prevent touch scrolling/pull-to-refresh on backdrop.
+  useEffect(() => {
+    const backdrop = backdropRef.current;
+    if (!backdrop) return;
+    const handleTouchMove = (e: TouchEvent) => {
+      e.preventDefault();
+    };
+    backdrop.addEventListener("touchmove", handleTouchMove, { passive: false });
+    return () => backdrop.removeEventListener("touchmove", handleTouchMove);
+  }, []);
+
+  // Swipe-down-to-dismiss on mobile using non-passive touchmove so iOS Safari
+  // does not trigger pull-to-refresh when dragging the sheet downward.
+  useEffect(() => {
+    const sheet = sheetRef.current;
+    if (!sheet) return;
+
+    const isMobile = () => window.innerWidth < 768;
+
+    const handleTouchStart = (e: TouchEvent) => {
+      if (!isMobile() || e.touches.length !== 1) return;
+      if (sheet.scrollTop > 0) return;
+      dragStartYRef.current = e.touches[0].clientY;
+    };
+
+    const handleTouchMove = (e: TouchEvent) => {
+      if (dragStartYRef.current === null || e.touches.length !== 1) return;
+      const deltaY = e.touches[0].clientY - dragStartYRef.current;
+      if (deltaY > 0 && sheet.scrollTop <= 0) {
+        e.preventDefault();
+        dragOffsetYRef.current = deltaY;
+        setIsDragging(true);
+        setDragOffsetY(deltaY);
+      }
+    };
+
+    const finishDrag = () => {
+      if (dragStartYRef.current === null) return;
+      const offset = dragOffsetYRef.current;
+      dragStartYRef.current = null;
+      dragOffsetYRef.current = 0;
+      setIsDragging(false);
+      if (offset >= DISMISS_DRAG_PX) {
+        onCloseRef.current();
+      } else {
+        setDragOffsetY(0);
+      }
+    };
+
+    sheet.addEventListener("touchstart", handleTouchStart, { passive: true });
+    sheet.addEventListener("touchmove", handleTouchMove, { passive: false });
+    sheet.addEventListener("touchend", finishDrag, { passive: true });
+    sheet.addEventListener("touchcancel", finishDrag, { passive: true });
+
+    return () => {
+      sheet.removeEventListener("touchstart", handleTouchStart);
+      sheet.removeEventListener("touchmove", handleTouchMove);
+      sheet.removeEventListener("touchend", finishDrag);
+      sheet.removeEventListener("touchcancel", finishDrag);
+    };
+  }, []);
 
   const handleSave = () => {
     setTitle(draftTitle);
@@ -109,18 +204,32 @@ export const EditSheet: FC<Props> = ({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-[1px] md:items-stretch md:justify-end"
+      className="fixed inset-0 z-50 flex items-end justify-center overflow-hidden overscroll-none bg-black/50 backdrop-blur-[1px] md:items-stretch md:justify-end"
       role="dialog"
       aria-modal="true"
       aria-label={t("timer.action.edit")}
     >
       <button
+        ref={backdropRef}
         type="button"
-        className="absolute inset-0 cursor-default"
+        className="absolute inset-0 cursor-default touch-none"
         aria-label={t("timer.action.cancel")}
         onClick={onClose}
       />
-      <div className="animate-sheet-up animate-drawer-in relative z-10 flex w-full max-h-[85dvh] flex-col gap-5 overflow-y-auto rounded-t-3xl bg-base-100 px-5 pb-8 pt-4 shadow-2xl md:h-full md:max-h-none md:w-96 md:rounded-l-2xl md:rounded-tr-none">
+      <div
+        ref={sheetRef}
+        style={
+          dragOffsetY > 0
+            ? {
+                transform: `translateY(${dragOffsetY}px)`,
+                transition: isDragging ? "none" : "transform 0.2s ease-out",
+              }
+            : {
+                transition: isDragging ? "none" : "transform 0.2s ease-out",
+              }
+        }
+        className="animate-sheet-up animate-drawer-in relative z-10 flex max-h-[85dvh] w-full flex-col gap-5 overflow-y-auto overscroll-contain rounded-t-3xl bg-base-100 px-5 pb-8 pt-4 shadow-2xl md:h-full md:max-h-none md:w-96 md:rounded-l-2xl md:rounded-tr-none"
+      >
         <div className="mx-auto h-1 w-10 rounded-full bg-base-300 md:hidden" />
 
         <div className="flex items-center justify-between">

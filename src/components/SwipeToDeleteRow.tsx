@@ -36,7 +36,7 @@ export const SwipeToDeleteRow: FC<Props> = ({ children, onDelete }) => {
     <div
       ref={scrollerRef}
       onScroll={handleScroll}
-      className="no-scrollbar flex w-full snap-x snap-mandatory overflow-x-auto overscroll-x-contain rounded-2xl touch-pan-y"
+      className="no-scrollbar flex w-full snap-x snap-mandatory overflow-x-auto overscroll-x-contain rounded-2xl touch-auto"
     >
       <div className="w-full shrink-0 snap-start">{children}</div>
       <div className="flex w-24 shrink-0 snap-end items-stretch pl-2">
