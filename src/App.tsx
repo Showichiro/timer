@@ -5,10 +5,8 @@ import { themeChange } from "theme-change";
 import { isMutedAtom } from "./atoms/timerControlsAtom";
 import { Header } from "./components/Header";
 import { MainLayout } from "./components/MainLayout";
-import { SiteTour } from "./components/SiteTour";
 import TimerView from "./components/TimerView";
 import { useClickSound } from "./hooks/useClickSound";
-import { useIsFirst } from "./hooks/useIsFirst";
 import useTimerList from "./hooks/useTimerList";
 import { useTimeUpSound } from "./hooks/useTimeUpSound";
 import "./i18n/configs";
@@ -16,7 +14,6 @@ import "./i18n/configs";
 function App() {
   const { t } = useTranslation();
   const { timerAtomList, insertTimer, removeTimer } = useTimerList();
-  const isFirst = useIsFirst();
   const isMuted = useAtomValue(isMutedAtom);
 
   useEffect(() => {
@@ -37,7 +34,6 @@ function App() {
       {clickSoundAudio}
       {timeupSoundAudio}
       <Header addTimer={(type) => insertTimer({ type })} />
-      {isFirst && timerAtomList.length !== 0 && <SiteTour />}
       <MainLayout>
         {timerAtomList.length === 0 ? (
           <div className="col-span-full flex flex-col items-center justify-center rounded-2xl border border-dashed border-base-300 bg-base-100 p-10 text-center shadow-sm">

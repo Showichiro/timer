@@ -98,6 +98,7 @@ export const SwipeToDeleteRow: FC<Props> = ({ children, onDelete }) => {
         <div className="flex w-24 shrink-0 snap-end snap-always items-stretch pl-2">
           <button
             type="button"
+            tabIndex={-1}
             onClick={triggerDelete}
             aria-label={t("timer.action.delete")}
             className={`flex w-full items-center justify-center rounded-2xl bg-error text-error-content transition-transform duration-150 ease-out active:scale-95 active:opacity-85 ${
