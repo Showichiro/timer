@@ -1,7 +1,9 @@
-import { type FC, type ReactNode, useCallback, useRef } from "react";
+import { type FC, type ReactNode, useCallback, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-const DELETE_TRIGGER_SCROLL_PX = 160;
+const REVEAL_WIDTH_PX = 96;
+const MIN_DELETE_TRIGGER_PX = 220;
+const DELETE_TRIGGER_RATIO = 0.6;
 
 type Props = {
   children: ReactNode;
@@ -10,17 +12,26 @@ type Props = {
 
 /**
  * Horizontal scroll-snap swipe row for mobile delete without confirmation dialogs.
- * Shallow swipe reveals the red trash button; deep swipe deletes immediately.
+ * - Casual swipe snaps and stops on the red trash button (`snap-always`) so the user can hesitate.
+ * - Deep, intentional swipe past ~60% of row width deletes immediately.
  */
 export const SwipeToDeleteRow: FC<Props> = ({ children, onDelete }) => {
   const { t } = useTranslation();
   const scrollerRef = useRef<HTMLDivElement>(null);
   const deletedRef = useRef(false);
+  const [isArmed, setIsArmed] = useState(false);
 
   const handleScroll = useCallback(() => {
     const el = scrollerRef.current;
     if (!el || deletedRef.current) return;
-    if (el.scrollLeft >= DELETE_TRIGGER_SCROLL_PX) {
+    const triggerPx = Math.max(
+      MIN_DELETE_TRIGGER_PX,
+      Math.round(el.clientWidth * DELETE_TRIGGER_RATIO),
+    );
+    const nextArmed = el.scrollLeft >= (REVEAL_WIDTH_PX + triggerPx) / 2;
+    setIsArmed((prev) => (prev === nextArmed ? prev : nextArmed));
+
+    if (el.scrollLeft >= triggerPx) {
       deletedRef.current = true;
       onDelete();
     }
@@ -38,18 +49,22 @@ export const SwipeToDeleteRow: FC<Props> = ({ children, onDelete }) => {
       onScroll={handleScroll}
       className="no-scrollbar flex w-full snap-x snap-mandatory overflow-x-auto overscroll-x-contain rounded-2xl touch-auto"
     >
-      <div className="w-full shrink-0 snap-start">{children}</div>
-      <div className="flex w-24 shrink-0 snap-end items-stretch pl-2">
+      <div className="w-full shrink-0 snap-start snap-always">{children}</div>
+      <div className="flex w-24 shrink-0 snap-end snap-always items-stretch pl-2">
         <button
           type="button"
           onClick={handleDeleteClick}
           aria-label={t("timer.action.delete")}
-          className="flex w-full items-center justify-center rounded-2xl bg-error text-error-content transition-opacity active:opacity-80"
+          className={`flex w-full items-center justify-center rounded-2xl bg-error text-error-content transition-transform duration-150 active:opacity-80 ${
+            isArmed ? "scale-105" : "scale-100"
+          }`}
         >
           <svg
             aria-hidden="true"
             xmlns="http://www.w3.org/2000/svg"
-            className="h-6 w-6"
+            className={`h-6 w-6 transition-transform duration-150 ${
+              isArmed ? "scale-110" : "scale-100"
+            }`}
             fill="none"
             viewBox="0 0 24 24"
             stroke="currentColor"
@@ -63,7 +78,7 @@ export const SwipeToDeleteRow: FC<Props> = ({ children, onDelete }) => {
           </svg>
         </button>
       </div>
-      <div className="w-24 shrink-0 snap-end" aria-hidden="true" />
+      <div className="w-[65%] shrink-0 snap-end" aria-hidden="true" />
     </div>
   );
 };
