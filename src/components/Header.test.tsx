@@ -2,17 +2,15 @@ import { render, screen, userEvent } from "../test/test-utils";
 import { Header } from "./Header";
 
 describe("Header", () => {
-  it("should call addTimer when user click countdown button", async () => {
+  it("immediately adds a countdown timer when clicking the plus button", async () => {
     const mock = vi.fn();
     render(<Header addTimer={mock} />);
-    await userEvent.click(screen.getByText("header.menu.timer.countdown"));
-    expect(mock).toHaveBeenCalledWith("countdown");
-  });
 
-  it("should call addTimer when user click stopwatch button", async () => {
-    const mock = vi.fn();
-    render(<Header addTimer={mock} />);
-    await userEvent.click(screen.getByText("header.menu.timer.stopwatch"));
-    expect(mock).toHaveBeenCalledWith("stopwatch");
+    await userEvent.click(
+      screen.getByRole("button", { name: "header.menu.timer.title" }),
+    );
+
+    expect(mock).toHaveBeenCalledWith("countdown");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });

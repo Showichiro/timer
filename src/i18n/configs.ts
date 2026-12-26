@@ -1,13 +1,19 @@
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
 
-// 言語jsonファイルのimport
 import translation_en from "./en.json";
 import translation_ja from "./ja.json";
 
-const languageList: string[] = ["ja", "en"];
+export const resolveLanguage = (browserLanguage?: string): "ja" | "en" => {
+  const normalized = browserLanguage?.trim().toLowerCase() ?? "";
+  if (normalized === "ja" || normalized.startsWith("ja-")) {
+    return "ja";
+  }
+  return "en";
+};
 
-const browserLanguage = window.navigator.language;
+const browserLanguage =
+  typeof window !== "undefined" ? window.navigator.language : undefined;
 
 const resources = {
   ja: {
@@ -18,14 +24,12 @@ const resources = {
   },
 };
 
-i18n
-  .use(initReactI18next) // passes i18n down to react-i18next
-  .init({
-    resources,
-    lng: languageList.includes(browserLanguage) ? browserLanguage : "en",
-    interpolation: {
-      escapeValue: false, // react already safes from xss
-    },
-  });
+i18n.use(initReactI18next).init({
+  resources,
+  lng: resolveLanguage(browserLanguage),
+  interpolation: {
+    escapeValue: false,
+  },
+});
 
 export default i18n;

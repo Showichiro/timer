@@ -1,5 +1,11 @@
+import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import type { FC } from "react";
 import { useTranslation } from "react-i18next";
+import {
+  isMutedAtom,
+  pauseAllSignalAtom,
+  runningTimerCountAtom,
+} from "../atoms/timerControlsAtom";
 import type { TimerType } from "../hooks/useTimerList";
 
 const themes = [
@@ -38,58 +44,196 @@ export const Header: FC<{ addTimer: (type: TimerType) => void }> = ({
   addTimer,
 }) => {
   const { t } = useTranslation();
+  const [isMuted, setIsMuted] = useAtom(isMutedAtom);
+  const runningCount = useAtomValue(runningTimerCountAtom);
+  const setPauseAllSignal = useSetAtom(pauseAllSignalAtom);
+
+  const handlePauseAll = () => {
+    if (runningCount === 0) return;
+    setPauseAllSignal((prev) => prev + 1);
+  };
+
   return (
-    <div className="sticky top-0 z-50 px-2">
-      <div className="navbar bg-base-100">
-        <div className="flex-1 shrink-0">
-          <div className="text-xl sm:text-3xl whitespace-nowrap normal-case font-black">
+    <header className="sticky top-0 z-40 border-b border-base-300/60 bg-base-100/90 px-3 backdrop-blur sm:px-4">
+      <div className="navbar mx-auto min-h-14 max-w-3xl px-0">
+        <div className="flex flex-1 items-center gap-2">
+          <div className="whitespace-nowrap text-xl font-bold tracking-tight">
             {t("title")}
           </div>
+          {runningCount > 0 && (
+            <output
+              className="badge badge-primary badge-sm font-mono tabular-nums"
+              aria-label={t("header.runningCount", { count: runningCount })}
+            >
+              {runningCount}
+            </output>
+          )}
         </div>
-        <div className="flex-none">
-          <ul className="menu menu-horizontal px-0 sm:px-3">
-            <li>
-              <details className="timer-add">
-                <summary className="text-xs sm:text-sm px-2 sm:px-3">
-                  {t("header.menu.timer.title")}
-                </summary>
-                <ul className="p-2 bg-base-100 z-10">
-                  <li>
-                    <button type="button" onClick={() => addTimer("countdown")}>
-                      {t("header.menu.timer.countdown")}
-                    </button>
-                  </li>
-                  <li>
-                    <button type="button" onClick={() => addTimer("stopwatch")}>
-                      {t("header.menu.timer.stopwatch")}
-                    </button>
-                  </li>
-                </ul>
-              </details>
-            </li>
-            <li>
-              <details className="timer-theme">
-                <summary className="text-xs sm:text-sm px-2 sm:px-3">
-                  {t("header.menu.theme")}
-                </summary>
-                <ul className="p-2 bg-base-100 z-10 right-0 max-h-[calc(100dvh-6rem)] overflow-y-auto">
-                  {themes.map((val) => (
-                    <li data-theme={val} key={`theme-${val}`}>
-                      <button
-                        type="button"
-                        data-set-theme={val}
-                        data-act-class="ACTIVECLASS"
-                      >
-                        {val}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            </li>
-          </ul>
+
+        <div className="flex flex-none items-center gap-1.5">
+          {runningCount > 0 && (
+            <button
+              type="button"
+              className="btn btn-sm btn-circle btn-ghost text-warning"
+              onClick={handlePauseAll}
+              aria-label={t("header.action.pauseAll")}
+              title={t("header.action.pauseAll")}
+            >
+              <svg
+                aria-hidden="true"
+                xmlns="http://www.w3.org/2000/svg"
+                className="h-5 w-5"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+              >
+                <rect x="6" y="5" width="4" height="14" rx="1" />
+                <rect x="14" y="5" width="4" height="14" rx="1" />
+              </svg>
+            </button>
+          )}
+
+          <button
+            type="button"
+            className={`btn btn-sm btn-circle ${
+              isMuted ? "btn-warning" : "btn-ghost"
+            }`}
+            onClick={() => setIsMuted((prev) => !prev)}
+            aria-pressed={isMuted}
+            aria-label={
+              isMuted ? t("header.action.unmute") : t("header.action.mute")
+            }
+            title={
+              isMuted ? t("header.action.unmute") : t("header.action.mute")
+            }
+          >
+            {isMuted ? (
+              <svg
+                aria-hidden="true"
+                xmlns="http://www.w3.org/2000/svg"
+                className="h-5 w-5"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth="2"
+                  d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707A1 1 0 0112 5v14a1 1 0 01-1.707.707L5.586 15z"
+                />
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth="2"
+                  d="M17 14l4-4m0 4l-4-4"
+                />
+              </svg>
+            ) : (
+              <svg
+                aria-hidden="true"
+                xmlns="http://www.w3.org/2000/svg"
+                className="h-5 w-5"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth="2"
+                  d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707A1 1 0 0112 5v14a1 1 0 01-1.707.707L5.586 15z"
+                />
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth="2"
+                  d="M15.536 8.464a5 5 0 010 7.072"
+                />
+              </svg>
+            )}
+          </button>
+
+          <details className="timer-theme relative">
+            <summary
+              className="btn btn-sm btn-circle btn-ghost list-none [&::-webkit-details-marker]:hidden after:hidden"
+              aria-label={t("header.menu.theme")}
+              title={t("header.menu.theme")}
+            >
+              <svg
+                aria-hidden="true"
+                xmlns="http://www.w3.org/2000/svg"
+                className="h-5 w-5"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth="2"
+                  d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01"
+                />
+              </svg>
+            </summary>
+            <ul className="menu absolute right-0 top-full z-30 mt-2 max-h-[calc(100dvh-6rem)] w-48 flex-nowrap overflow-y-auto rounded-box border border-base-300 bg-base-100 p-2 shadow-lg">
+              <li data-theme="light">
+                <button
+                  type="button"
+                  data-set-theme="light"
+                  data-act-class="ACTIVECLASS"
+                >
+                  {t("header.menu.theme.light")}
+                </button>
+              </li>
+              <li data-theme="dark">
+                <button
+                  type="button"
+                  data-set-theme="dark"
+                  data-act-class="ACTIVECLASS"
+                >
+                  {t("header.menu.theme.dark")}
+                </button>
+              </li>
+              <li className="my-1 border-t border-base-300" />
+              {themes.map((val) => (
+                <li data-theme={val} key={`theme-${val}`}>
+                  <button
+                    type="button"
+                    data-set-theme={val}
+                    data-act-class="ACTIVECLASS"
+                  >
+                    {val}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </details>
+
+          <button
+            type="button"
+            className="timer-add btn btn-sm btn-circle btn-primary"
+            onClick={() => addTimer("countdown")}
+            aria-label={t("header.menu.timer.title")}
+            title={t("header.menu.timer.title")}
+          >
+            <svg
+              aria-hidden="true"
+              xmlns="http://www.w3.org/2000/svg"
+              className="h-5 w-5"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth="2.5"
+                d="M12 5v14m7-7H5"
+              />
+            </svg>
+          </button>
         </div>
       </div>
-    </div>
+    </header>
   );
 };

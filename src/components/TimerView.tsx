@@ -1,4 +1,4 @@
-import { type PrimitiveAtom, useAtomValue } from "jotai";
+import { type PrimitiveAtom, useAtom } from "jotai";
 import { focusAtom } from "jotai-optics";
 import { type FC, useRef } from "react";
 import type { Timer } from "../hooks/useTimerList";
@@ -14,19 +14,21 @@ const TimerView: FC<{
   const timerTypeAtomRef = useRef(
     focusAtom(timerAtom, (optic) => optic.prop("type")),
   );
-  const timerType = useAtomValue(timerTypeAtomRef.current);
+  const [timerType, setTimerType] = useAtom(timerTypeAtomRef.current);
   const titleAtomRef = useRef(
     focusAtom(timerAtom, (optic) => optic.prop("title")),
   );
   return timerType === "stopwatch" ? (
     <StopWatch
       titleAtom={titleAtomRef.current}
+      onChangeType={setTimerType}
       onClickDelete={onClickDelete}
       playClickSound={playClickSound}
     />
   ) : (
     <CountDownTimer
       timerAtom={timerAtom}
+      onChangeType={setTimerType}
       onClickDelete={onClickDelete}
       playClickSound={playClickSound}
       playTimeUpSound={playTimeUpSound}

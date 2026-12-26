@@ -1,9 +1,13 @@
-import { type PrimitiveAtom, useAtomValue } from "jotai";
+import { type PrimitiveAtom, useAtomValue, useSetAtom } from "jotai";
 import { useAtomCallback } from "jotai/utils";
 import { focusAtom } from "jotai-optics";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTimer } from "react-timer-hook";
-import type { TimerValue } from "../types/TimerValue";
+import {
+  pauseAllSignalAtom,
+  runningTimersMapAtom,
+} from "../atoms/timerControlsAtom";
+import type { TimerStatus, TimerValue } from "../types/TimerValue";
 import { convertTimerValueToTimeStamp } from "../utils/convertTimerValueToTimeStamp";
 import type { Timer } from "./useTimerList";
 
@@ -13,17 +17,35 @@ type Args = {
   playTimeUpSound: () => void;
 };
 
+const normalizeTimerValue = (value?: TimerValue): TimerValue => ({
+  hours: Math.max(0, Number(value?.hours ?? 0) || 0),
+  minutes: Math.max(0, Number(value?.minutes ?? 6) || 0),
+  seconds: Math.max(0, Number(value?.seconds ?? 0) || 0),
+});
+
+const toTotalSeconds = ({ hours, minutes, seconds }: TimerValue) =>
+  hours * 3600 + minutes * 60 + seconds;
+
+const getWarningThreshold = (defaultSeconds: number) => {
+  if (defaultSeconds > 60) return 60;
+  if (defaultSeconds > 30) return 30;
+  if (defaultSeconds > 10) return 10;
+  return 0;
+};
+
 const useTimerValue = ({
   playClickSound,
   playTimeUpSound,
   timerAtom,
 }: Args) => {
+  const instanceId = useId();
+
   // title
   const titleAtomRef = useRef(
     focusAtom(timerAtom, (optic) => optic.prop("title")),
   );
 
-  //   timerValue
+  // timerValue
   const timerValueAtomRef = useRef(
     focusAtom(timerAtom, (optic) => optic.prop("timerValue")),
   );
@@ -31,39 +53,128 @@ const useTimerValue = ({
   const timerValue = useAtomValue(timerValueAtomRef.current);
 
   const changeTimerValue = useAtomCallback(
-    useCallback((_get, set, timerValue: TimerValue) => {
-      set(timerValueAtomRef.current, timerValue);
+    useCallback((_get, set, nextTimerValue: TimerValue) => {
+      set(timerValueAtomRef.current, nextTimerValue);
     }, []),
   );
 
-  const defaultTimerValue = timerValue ?? { hours: 0, minutes: 6, seconds: 0 };
+  const defaultTimerValue = useMemo(
+    () =>
+      timerValue
+        ? {
+            hours: Math.max(0, Number(timerValue.hours) || 0),
+            minutes: Math.max(0, Number(timerValue.minutes) || 0),
+            seconds: Math.max(0, Number(timerValue.seconds) || 0),
+          }
+        : normalizeTimerValue(),
+    [timerValue],
+  );
+
+  const defaultSeconds = toTotalSeconds(defaultTimerValue);
+  const defaultSecondsRef = useRef(defaultSeconds);
+  defaultSecondsRef.current = defaultSeconds;
+
+  const [overtimeSeconds, setOvertimeSeconds] = useState(0);
+  const [isOvertimeRunning, setIsOvertimeRunning] = useState(false);
 
   const { hours, minutes, seconds, isRunning, pause, start, restart, resume } =
     useTimer({
-      expiryTimestamp: convertTimerValueToTimeStamp(
-        timerValue ?? { hours: 0, minutes: 6, seconds: 0 },
-      ),
+      expiryTimestamp: convertTimerValueToTimeStamp(defaultTimerValue),
       autoStart: false,
       onExpire: () => {
         playTimeUpSound();
+        if (defaultSecondsRef.current > 0) {
+          setIsOvertimeRunning(true);
+        }
       },
     });
 
+  useEffect(() => {
+    if (!isOvertimeRunning) return;
+    const intervalId = window.setInterval(() => {
+      setOvertimeSeconds((prev) => prev + 1);
+    }, 1000);
+    return () => window.clearInterval(intervalId);
+  }, [isOvertimeRunning]);
+
+  const remainingSeconds = toTotalSeconds({ hours, minutes, seconds });
+  const isExpired = remainingSeconds === 0;
+  const isStarted = defaultSeconds > remainingSeconds || overtimeSeconds > 0;
+  const isResume = !isRunning && !isExpired && isStarted;
+  const isActiveRunning = isRunning || isOvertimeRunning;
+
+  const warningThreshold = getWarningThreshold(defaultSeconds);
+  const isWarning =
+    !isExpired &&
+    (isRunning || isStarted) &&
+    warningThreshold > 0 &&
+    remainingSeconds <= warningThreshold;
+
+  const status: TimerStatus = isExpired
+    ? "expired"
+    : isWarning
+      ? "warning"
+      : isRunning
+        ? "running"
+        : isStarted
+          ? "paused"
+          : "idle";
+
+  const progress =
+    defaultSeconds > 0
+      ? Math.max(0, Math.min(100, (remainingSeconds / defaultSeconds) * 100))
+      : 0;
+
+  // Register running state for global header controls ("Pause all")
+  const setRunningTimersMap = useSetAtom(runningTimersMapAtom);
+  useEffect(() => {
+    setRunningTimersMap((prev) => {
+      if (prev[instanceId] === isActiveRunning) return prev;
+      return { ...prev, [instanceId]: isActiveRunning };
+    });
+  }, [instanceId, isActiveRunning, setRunningTimersMap]);
+
+  useEffect(() => {
+    return () => {
+      setRunningTimersMap((prev) => {
+        if (!(instanceId in prev)) return prev;
+        const next = { ...prev };
+        delete next[instanceId];
+        return next;
+      });
+    };
+  }, [instanceId, setRunningTimersMap]);
+
+  // Listen to global Pause All signal
+  const pauseAllSignal = useAtomValue(pauseAllSignalAtom);
+  const lastPauseSignalRef = useRef(pauseAllSignal);
+  useEffect(() => {
+    if (pauseAllSignal === lastPauseSignalRef.current) return;
+    lastPauseSignalRef.current = pauseAllSignal;
+    if (isRunning) {
+      pause();
+    }
+    if (isOvertimeRunning) {
+      setIsOvertimeRunning(false);
+    }
+  }, [pauseAllSignal, isRunning, isOvertimeRunning, pause]);
+
   const handleClickStart = useCallback(() => {
     playClickSound();
+    setOvertimeSeconds(0);
+    setIsOvertimeRunning(false);
     start();
   }, [start, playClickSound]);
 
   const handleClickPause = useCallback(() => {
     playClickSound();
-    pause();
-  }, [playClickSound, pause]);
-
-  const isExpired = !(hours > 0 || minutes > 0 || seconds > 0);
-  const isStarted =
-    convertTimerValueToTimeStamp(defaultTimerValue) >
-    convertTimerValueToTimeStamp({ hours, minutes, seconds });
-  const isResume = !isRunning && !isExpired && isStarted;
+    if (isRunning) {
+      pause();
+    }
+    if (isOvertimeRunning) {
+      setIsOvertimeRunning(false);
+    }
+  }, [playClickSound, pause, isRunning, isOvertimeRunning]);
 
   const handleClickResume = useCallback(() => {
     playClickSound();
@@ -72,17 +183,29 @@ const useTimerValue = ({
 
   const handleClickReset = useCallback(() => {
     playClickSound();
+    setIsOvertimeRunning(false);
+    setOvertimeSeconds(0);
     restart(convertTimerValueToTimeStamp(defaultTimerValue), false);
   }, [restart, playClickSound, defaultTimerValue]);
 
   const [isEditing, setIsEditing] = useState(false);
 
-  const handleClickCount = useCallback(() => setIsEditing(true), []);
+  const handleClickCount = useCallback(() => {
+    if (isActiveRunning) return;
+    setIsEditing(true);
+  }, [isActiveRunning]);
 
   const handleClickEditConfirm = useCallback(
-    (timerValue: TimerValue) => {
-      changeTimerValue(timerValue);
-      restart(convertTimerValueToTimeStamp(timerValue), false);
+    (nextTimerValue: TimerValue) => {
+      const normalized = {
+        hours: Math.max(0, Math.min(99, Number(nextTimerValue.hours) || 0)),
+        minutes: Math.max(0, Math.min(59, Number(nextTimerValue.minutes) || 0)),
+        seconds: Math.max(0, Math.min(59, Number(nextTimerValue.seconds) || 0)),
+      };
+      changeTimerValue(normalized);
+      setIsOvertimeRunning(false);
+      setOvertimeSeconds(0);
+      restart(convertTimerValueToTimeStamp(normalized), false);
       setIsEditing(false);
     },
     [restart, changeTimerValue],
@@ -98,7 +221,11 @@ const useTimerValue = ({
       isStarted,
       isResume,
       isRunning,
+      isOvertimeRunning,
+      overtimeSeconds,
       isEditing,
+      status,
+      progress,
       currentValue: { hours, minutes, seconds },
       handleClickPause,
       handleClickReset,

@@ -57,4 +57,28 @@ describe("Edit", () => {
       expect.anything(),
     );
   });
+
+  it("should render debate speech presets in 6m, 3m, 4m, 2m order and apply selection", async () => {
+    const mock = vi.fn();
+    render(
+      <Edit
+        defaultValues={{ hours: 0, minutes: 0, seconds: 0 }}
+        onClick:cancel={vi.fn()}
+        onClick:confirm={mock}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "6m" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "3m" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "4m" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "2m" })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "4m" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "timer.action.confirm" }),
+    );
+    expect(mock).toHaveBeenCalledWith(
+      { hours: 0, minutes: 4, seconds: 0 },
+      expect.anything(),
+    );
+  });
 });

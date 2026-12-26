@@ -18,7 +18,7 @@ const Title: FC<TitleProps> = ({ titleAtom }) => {
   );
   return (
     <input
-      className="input input-primary min-w-0 w-full timer-title basis-full h-14 text-2xl md:text-3xl lg:text-4xl truncate ..."
+      className="input input-ghost timer-title h-10 min-w-0 w-full flex-1 px-2 text-lg font-bold tracking-tight hover:bg-base-200/70 focus:input-primary focus:bg-base-100 sm:text-xl truncate"
       type="text"
       value={value}
       onChange={(e) => changeValue(e.target.value)}
