@@ -1,7 +1,14 @@
 import { type PrimitiveAtom, useAtomValue, useSetAtom } from "jotai";
 import { useAtomCallback } from "jotai/utils";
 import { focusAtom } from "jotai-optics";
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useTimer } from "react-timer-hook";
 import {
   pauseAllSignalAtom,
@@ -195,7 +202,7 @@ const useTimerValue = ({
     setIsEditing(true);
   }, [isActiveRunning]);
 
-  const handleClickEditConfirm = useCallback(
+  const handleChangeTimerValue = useCallback(
     (nextTimerValue: TimerValue) => {
       const normalized = {
         hours: Math.max(0, Math.min(99, Number(nextTimerValue.hours) || 0)),
@@ -206,9 +213,16 @@ const useTimerValue = ({
       setIsOvertimeRunning(false);
       setOvertimeSeconds(0);
       restart(convertTimerValueToTimeStamp(normalized), false);
-      setIsEditing(false);
     },
     [restart, changeTimerValue],
+  );
+
+  const handleClickEditConfirm = useCallback(
+    (nextTimerValue: TimerValue) => {
+      handleChangeTimerValue(nextTimerValue);
+      setIsEditing(false);
+    },
+    [handleChangeTimerValue],
   );
 
   const handleClickEditCancel = useCallback(() => setIsEditing(false), []);
@@ -232,6 +246,7 @@ const useTimerValue = ({
       handleClickResume,
       handleClickStart,
       handleClickCount,
+      handleChangeTimerValue,
       handleClickEditConfirm,
       handleClickEditCancel,
     },

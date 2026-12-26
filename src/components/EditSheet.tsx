@@ -61,34 +61,33 @@ type Props = {
   defaultValues?: TimerValue;
   type?: TimerType;
   onChangeType?: (type: TimerType) => void;
+  onChangeValue?: (value: TimerValue) => void;
   onClose: () => void;
-  onConfirm?: (value: TimerValue) => void;
   onDelete: () => void;
 };
 
 /**
- * Responsive edit sheet with fluid gesture physics:
- * - Immediate response: 1:1 tracking, rubber-band resistance upward, interruptible animations
- * - Velocity continuity: spring physics inherits finger release velocity
- * - Projection: flick velocity predicts intended dismiss/snap destination
- * - iOS Safari: non-passive touchmove & scroll-lock suppress pull-to-refresh
+ * Responsive edit sheet with instant auto-save and fluid gesture physics:
+ * - No save button: title, time, presets, and type persist immediately on change.
+ * - VisualViewport-aware positioning keeps the name input above the iOS keyboard.
+ * - Velocity-continuous spring & Projection handle swipe-down-to-dismiss cleanly.
  */
 export const EditSheet: FC<Props> = ({
   titleAtom,
   defaultValues,
   type = "countdown",
   onChangeType,
+  onChangeValue,
   onClose,
-  onConfirm,
   onDelete,
 }) => {
   const { t } = useTranslation();
   const [title, setTitle] = useAtom(titleAtom);
-  const [draftTitle, setDraftTitle] = useState(title);
-  const [draftType, setDraftType] = useState<TimerType>(type);
-  const [draftValue, setDraftValue] = useState<TimerValue>(
+  const [value, setValue] = useState<TimerValue>(
     defaultValues ?? DEFAULT_COUNTDOWN_VALUE,
   );
+  const [keyboardInset, setKeyboardInset] = useState(0);
+  const [viewportHeight, setViewportHeight] = useState<number | null>(null);
 
   const backdropRef = useRef<HTMLButtonElement>(null);
   const backdropBgRef = useRef<HTMLDivElement>(null);
@@ -130,7 +129,6 @@ export const EditSheet: FC<Props> = ({
       stopAnimation();
       let lastTime = performance.now();
       let position = offsetYRef.current;
-      // Convert px/ms to px/s for readable spring constants.
       let velocity = initialVelocityPxPerMs * 1000;
 
       const step = (now: number) => {
@@ -178,10 +176,8 @@ export const EditSheet: FC<Props> = ({
     [animateSpringTo],
   );
 
-  // Clean up running RAF on unmount.
   useEffect(() => () => stopAnimation(), [stopAnimation]);
 
-  // Esc key closes smoothly.
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") dismissWithAnimation();
@@ -189,6 +185,33 @@ export const EditSheet: FC<Props> = ({
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [dismissWithAnimation]);
+
+  // Track iOS Safari visualViewport so the sheet lifts above the software keyboard.
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+
+    const updateViewport = () => {
+      if (!isMobile()) {
+        setKeyboardInset(0);
+        setViewportHeight(null);
+        return;
+      }
+      const inset = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+      setKeyboardInset(inset);
+      setViewportHeight(vv.height);
+    };
+
+    updateViewport();
+    vv.addEventListener("resize", updateViewport);
+    vv.addEventListener("scroll", updateViewport);
+    window.addEventListener("resize", updateViewport);
+    return () => {
+      vv.removeEventListener("resize", updateViewport);
+      vv.removeEventListener("scroll", updateViewport);
+      window.removeEventListener("resize", updateViewport);
+    };
+  }, []);
 
   // Lock background page scroll and suppress iOS Safari pull-to-refresh while open.
   useEffect(() => {
@@ -251,7 +274,6 @@ export const EditSheet: FC<Props> = ({
       if (!isMobile() || e.touches.length !== 1 || isClosingRef.current) return;
       if (sheet.scrollTop > 0) return;
 
-      // Interrupt any ongoing spring animation immediately and pick up where the sheet is.
       stopAnimation();
       const y = e.touches[0].clientY;
       dragStartYRef.current = y;
@@ -287,7 +309,6 @@ export const EditSheet: FC<Props> = ({
       dragStartYRef.current = null;
       samplesRef.current = [];
 
-      // Projection: predict where the sheet would travel using release velocity.
       const projectedY = currentY + velocity * PROJECTION_MS;
       const shouldDismiss =
         currentY > 0 &&
@@ -314,17 +335,17 @@ export const EditSheet: FC<Props> = ({
     };
   }, [animateSpringTo, applyVisuals, dismissWithAnimation, stopAnimation]);
 
-  const handleSave = () => {
-    setTitle(draftTitle);
-    if (draftType === "countdown" && onConfirm && defaultValues) {
-      onConfirm(draftValue);
-    }
-    if (onChangeType && draftType !== type) {
-      onChangeType(draftType);
-      onClose();
-      return;
-    }
-    dismissWithAnimation();
+  const updateValue = (next: TimerValue) => {
+    setValue(next);
+    onChangeValue?.(next);
+  };
+
+  const applyTotal = (totalSeconds: number) => {
+    updateValue(fromTotalSeconds(totalSeconds));
+  };
+
+  const handleAdjust = (delta: number) => {
+    applyTotal(toTotalSeconds(value) + delta);
   };
 
   const handleDelete = () => {
@@ -332,21 +353,15 @@ export const EditSheet: FC<Props> = ({
     onClose();
   };
 
-  const applyTotal = (totalSeconds: number) => {
-    setDraftValue(fromTotalSeconds(totalSeconds));
-  };
-
-  const handleAdjust = (delta: number) => {
-    applyTotal(toTotalSeconds(draftValue) + delta);
-  };
-
-  const showCountdownFields =
-    draftType === "countdown" && Boolean(onConfirm && defaultValues);
+  const showCountdownFields = type === "countdown" && Boolean(onChangeValue);
 
   return createPortal(
     <div
       ref={backdropBgRef}
-      style={{ backgroundColor: `rgba(0, 0, 0, ${BACKDROP_MAX_ALPHA})` }}
+      style={{
+        backgroundColor: `rgba(0, 0, 0, ${BACKDROP_MAX_ALPHA})`,
+        paddingBottom: keyboardInset > 0 ? `${keyboardInset}px` : undefined,
+      }}
       className="fixed inset-0 z-50 flex items-end justify-center overflow-hidden overscroll-none backdrop-blur-[1px] md:items-stretch md:justify-end"
       role="dialog"
       aria-modal="true"
@@ -361,11 +376,16 @@ export const EditSheet: FC<Props> = ({
       />
       <div
         ref={sheetRef}
-        className="animate-sheet-up animate-drawer-in relative z-10 flex max-h-[85dvh] w-full flex-col gap-5 overflow-y-auto overscroll-contain rounded-t-3xl bg-base-100 px-5 pb-8 pt-4 shadow-2xl will-change-transform md:h-full md:max-h-none md:w-96 md:rounded-l-2xl md:rounded-tr-none"
+        style={
+          viewportHeight !== null
+            ? { maxHeight: `${Math.max(200, viewportHeight - 16)}px` }
+            : undefined
+        }
+        className="animate-sheet-up animate-drawer-in relative z-10 flex max-h-[85dvh] w-full flex-col gap-4 overflow-y-auto overscroll-contain rounded-t-3xl bg-base-100 px-5 pb-8 pt-4 shadow-2xl will-change-transform md:h-full md:max-h-none md:w-96 md:rounded-l-2xl md:rounded-tr-none"
       >
         <div className="mx-auto h-1 w-10 rounded-full bg-base-300 md:hidden" />
 
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-start">
           <button
             type="button"
             className="btn btn-circle btn-ghost btn-sm"
@@ -388,39 +408,45 @@ export const EditSheet: FC<Props> = ({
               />
             </svg>
           </button>
-
-          <button
-            type="button"
-            className="btn btn-circle btn-primary btn-sm"
-            onClick={handleSave}
-            aria-label={t("timer.action.confirm")}
-          >
-            <svg
-              aria-hidden="true"
-              xmlns="http://www.w3.org/2000/svg"
-              className="h-5 w-5"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2.5"
-                d="M5 13l4 4L19 7"
-              />
-            </svg>
-          </button>
         </div>
+
+        <input
+          type="text"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          onFocus={(e) => {
+            const target = e.currentTarget;
+            window.setTimeout(() => {
+              target.scrollIntoView({ block: "nearest", behavior: "smooth" });
+            }, 150);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.currentTarget.blur();
+            }
+          }}
+          autoComplete="off"
+          autoCorrect="off"
+          enterKeyHint="done"
+          aria-label="timer name"
+          placeholder={
+            type === "stopwatch"
+              ? t("timer.type.stopwatch")
+              : t("timer.defaultTitle")
+          }
+          className="input input-bordered w-full rounded-2xl bg-base-200/40 text-base font-medium"
+        />
 
         {onChangeType && (
           <div className="grid grid-cols-2 gap-1 rounded-2xl bg-base-200/70 p-1">
             <button
               type="button"
-              aria-pressed={draftType === "countdown"}
-              onClick={() => setDraftType("countdown")}
+              aria-pressed={type === "countdown"}
+              onClick={() => {
+                if (type !== "countdown") onChangeType("countdown");
+              }}
               className={`btn btn-sm rounded-xl border-none ${
-                draftType === "countdown"
+                type === "countdown"
                   ? "bg-base-100 text-base-content shadow-sm"
                   : "btn-ghost text-base-content/60"
               }`}
@@ -429,10 +455,12 @@ export const EditSheet: FC<Props> = ({
             </button>
             <button
               type="button"
-              aria-pressed={draftType === "stopwatch"}
-              onClick={() => setDraftType("stopwatch")}
+              aria-pressed={type === "stopwatch"}
+              onClick={() => {
+                if (type !== "stopwatch") onChangeType("stopwatch");
+              }}
               className={`btn btn-sm rounded-xl border-none ${
-                draftType === "stopwatch"
+                type === "stopwatch"
                   ? "bg-base-100 text-base-content shadow-sm"
                   : "btn-ghost text-base-content/60"
               }`}
@@ -449,17 +477,17 @@ export const EditSheet: FC<Props> = ({
                 <select
                   className="select select-ghost select-sm w-full font-mono text-2xl font-bold tabular-nums focus:outline-none"
                   aria-label={t("timer.unit.hours")}
-                  value={draftValue.hours}
+                  value={value.hours}
                   onChange={(e) =>
-                    setDraftValue((prev) => ({
-                      ...prev,
+                    updateValue({
+                      ...value,
                       hours: Number(e.target.value),
-                    }))
+                    })
                   }
                 >
-                  {hourOptions.map((value) => (
-                    <option key={`h-${value}`} value={value}>
-                      {String(value).padStart(2, "0")}
+                  {hourOptions.map((option) => (
+                    <option key={`h-${option}`} value={option}>
+                      {String(option).padStart(2, "0")}
                     </option>
                   ))}
                 </select>
@@ -469,17 +497,17 @@ export const EditSheet: FC<Props> = ({
                 <select
                   className="select select-ghost select-sm w-full font-mono text-2xl font-bold tabular-nums focus:outline-none"
                   aria-label={t("timer.unit.minutes")}
-                  value={draftValue.minutes}
+                  value={value.minutes}
                   onChange={(e) =>
-                    setDraftValue((prev) => ({
-                      ...prev,
+                    updateValue({
+                      ...value,
                       minutes: Number(e.target.value),
-                    }))
+                    })
                   }
                 >
-                  {minuteSecondOptions.map((value) => (
-                    <option key={`m-${value}`} value={value}>
-                      {String(value).padStart(2, "0")}
+                  {minuteSecondOptions.map((option) => (
+                    <option key={`m-${option}`} value={option}>
+                      {String(option).padStart(2, "0")}
                     </option>
                   ))}
                 </select>
@@ -489,17 +517,17 @@ export const EditSheet: FC<Props> = ({
                 <select
                   className="select select-ghost select-sm w-full font-mono text-2xl font-bold tabular-nums focus:outline-none"
                   aria-label={t("timer.unit.seconds")}
-                  value={draftValue.seconds}
+                  value={value.seconds}
                   onChange={(e) =>
-                    setDraftValue((prev) => ({
-                      ...prev,
+                    updateValue({
+                      ...value,
                       seconds: Number(e.target.value),
-                    }))
+                    })
                   }
                 >
-                  {minuteSecondOptions.map((value) => (
-                    <option key={`s-${value}`} value={value}>
-                      {String(value).padStart(2, "0")}
+                  {minuteSecondOptions.map((option) => (
+                    <option key={`s-${option}`} value={option}>
+                      {String(option).padStart(2, "0")}
                     </option>
                   ))}
                 </select>
@@ -509,8 +537,7 @@ export const EditSheet: FC<Props> = ({
 
             <div className="grid grid-cols-4 gap-2">
               {presets.map((preset) => {
-                const isSelected =
-                  toTotalSeconds(draftValue) === preset.seconds;
+                const isSelected = toTotalSeconds(value) === preset.seconds;
                 return (
                   <button
                     key={preset.label}
@@ -540,19 +567,6 @@ export const EditSheet: FC<Props> = ({
             </div>
           </div>
         )}
-
-        <input
-          type="text"
-          value={draftTitle}
-          onChange={(e) => setDraftTitle(e.target.value)}
-          aria-label="timer name"
-          placeholder={
-            draftType === "stopwatch"
-              ? t("timer.type.stopwatch")
-              : t("timer.defaultTitle")
-          }
-          className="input input-bordered w-full rounded-2xl bg-base-200/40 text-base font-medium"
-        />
 
         <div className="mt-auto pt-2">
           <button

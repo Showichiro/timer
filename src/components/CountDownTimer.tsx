@@ -36,9 +36,9 @@ export const CountDownTimer: FC<TimerProps> = ({
     timerValue: {
       defaultTimerValue,
       currentValue,
+      handleChangeTimerValue,
       handleClickCount,
       handleClickEditCancel,
-      handleClickEditConfirm,
       handleClickPause,
       handleClickReset,
       handleClickResume,
@@ -242,8 +242,8 @@ export const CountDownTimer: FC<TimerProps> = ({
           defaultValues={defaultTimerValue}
           type="countdown"
           onChangeType={onChangeType}
+          onChangeValue={handleChangeTimerValue}
           onClose={handleClickEditCancel}
-          onConfirm={handleClickEditConfirm}
           onDelete={onClickDelete}
         />
       )}
