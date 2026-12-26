@@ -1,5 +1,5 @@
 import { type PrimitiveAtom, useAtom } from "jotai";
-import { type FC, useEffect, useRef, useState } from "react";
+import { type FC, useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import type { TimerType } from "../hooks/useTimerList";
@@ -23,7 +23,14 @@ const adjustments: ReadonlyArray<{ label: string; delta: number }> = [
 ];
 
 const MAX_TOTAL_SECONDS = 99 * 3600 + 59 * 60 + 59;
-const DISMISS_DRAG_PX = 90;
+const DISMISS_DRAG_PX = 96;
+const PROJECTION_MS = 180;
+const FLICK_VELOCITY_PX_PER_MS = 0.5;
+const RUBBER_BAND_RESISTANCE = 0.22;
+const BACKDROP_MAX_ALPHA = 0.5;
+
+const SPRING_STIFFNESS = 360;
+const SPRING_DAMPING = 32;
 
 const DEFAULT_COUNTDOWN_VALUE: TimerValue = {
   hours: 0,
@@ -45,6 +52,10 @@ const fromTotalSeconds = (totalSeconds: number): TimerValue => {
   };
 };
 
+type TouchSample = { y: number; t: number };
+
+const isMobile = () => typeof window !== "undefined" && window.innerWidth < 768;
+
 type Props = {
   titleAtom: PrimitiveAtom<string>;
   defaultValues?: TimerValue;
@@ -56,11 +67,11 @@ type Props = {
 };
 
 /**
- * Responsive edit sheet rendered via portal to avoid clipping inside
- * containing blocks (backdrop-blur, transform, overflow):
- * - Mobile (< md): half-modal bottom sheet with swipe-down-to-dismiss
- *   and pull-to-refresh suppression on iOS Safari
- * - Desktop (>= md): right-side drawer
+ * Responsive edit sheet with fluid gesture physics:
+ * - Immediate response: 1:1 tracking, rubber-band resistance upward, interruptible animations
+ * - Velocity continuity: spring physics inherits finger release velocity
+ * - Projection: flick velocity predicts intended dismiss/snap destination
+ * - iOS Safari: non-passive touchmove & scroll-lock suppress pull-to-refresh
  */
 export const EditSheet: FC<Props> = ({
   titleAtom,
@@ -78,23 +89,106 @@ export const EditSheet: FC<Props> = ({
   const [draftValue, setDraftValue] = useState<TimerValue>(
     defaultValues ?? DEFAULT_COUNTDOWN_VALUE,
   );
-  const [dragOffsetY, setDragOffsetY] = useState(0);
-  const [isDragging, setIsDragging] = useState(false);
 
   const backdropRef = useRef<HTMLButtonElement>(null);
+  const backdropBgRef = useRef<HTMLDivElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
+
   const dragStartYRef = useRef<number | null>(null);
-  const dragOffsetYRef = useRef(0);
+  const dragStartOffsetRef = useRef(0);
+  const offsetYRef = useRef(0);
+  const velocityRef = useRef(0);
+  const samplesRef = useRef<TouchSample[]>([]);
+  const rafRef = useRef<number | null>(null);
+  const isClosingRef = useRef(false);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
+  const stopAnimation = useCallback(() => {
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+  }, []);
+
+  const applyVisuals = useCallback((y: number) => {
+    offsetYRef.current = y;
+    const sheet = sheetRef.current;
+    const bg = backdropBgRef.current;
+    if (sheet) {
+      sheet.style.transform = y === 0 ? "" : `translateY(${y}px)`;
+    }
+    if (bg) {
+      const sheetHeight = sheet?.offsetHeight || 400;
+      const progress = Math.max(0, Math.min(1, y / sheetHeight));
+      bg.style.backgroundColor = `rgba(0, 0, 0, ${(BACKDROP_MAX_ALPHA * (1 - progress)).toFixed(3)})`;
+    }
+  }, []);
+
+  const animateSpringTo = useCallback(
+    (target: number, initialVelocityPxPerMs: number, onDone?: () => void) => {
+      stopAnimation();
+      let lastTime = performance.now();
+      let position = offsetYRef.current;
+      // Convert px/ms to px/s for readable spring constants.
+      let velocity = initialVelocityPxPerMs * 1000;
+
+      const step = (now: number) => {
+        const dt = Math.min(0.032, (now - lastTime) / 1000);
+        lastTime = now;
+
+        const force = -SPRING_STIFFNESS * (position - target);
+        const dampingForce = -SPRING_DAMPING * velocity;
+        velocity += (force + dampingForce) * dt;
+        position += velocity * dt;
+
+        applyVisuals(position);
+
+        const settled =
+          Math.abs(position - target) < 0.8 && Math.abs(velocity) < 12;
+        if (settled) {
+          applyVisuals(target);
+          velocityRef.current = 0;
+          rafRef.current = null;
+          onDone?.();
+          return;
+        }
+        velocityRef.current = velocity / 1000;
+        rafRef.current = requestAnimationFrame(step);
+      };
+
+      rafRef.current = requestAnimationFrame(step);
+    },
+    [applyVisuals, stopAnimation],
+  );
+
+  const dismissWithAnimation = useCallback(
+    (initialVelocityPxPerMs = 0) => {
+      if (isClosingRef.current) return;
+      isClosingRef.current = true;
+      if (!isMobile()) {
+        onCloseRef.current();
+        return;
+      }
+      const target = (sheetRef.current?.offsetHeight || 480) + 24;
+      animateSpringTo(target, Math.max(0.2, initialVelocityPxPerMs), () => {
+        onCloseRef.current();
+      });
+    },
+    [animateSpringTo],
+  );
+
+  // Clean up running RAF on unmount.
+  useEffect(() => () => stopAnimation(), [stopAnimation]);
+
+  // Esc key closes smoothly.
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onCloseRef.current();
+      if (e.key === "Escape") dismissWithAnimation();
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, []);
+  }, [dismissWithAnimation]);
 
   // Lock background page scroll and suppress iOS Safari pull-to-refresh while open.
   useEffect(() => {
@@ -129,41 +223,81 @@ export const EditSheet: FC<Props> = ({
     return () => backdrop.removeEventListener("touchmove", handleTouchMove);
   }, []);
 
-  // Swipe-down-to-dismiss on mobile using non-passive touchmove so iOS Safari
-  // does not trigger pull-to-refresh when dragging the sheet downward.
+  // Fluid swipe-down-to-dismiss with velocity continuity, rubber-band resistance,
+  // interruptibility, and Projection on mobile.
   useEffect(() => {
     const sheet = sheetRef.current;
     if (!sheet) return;
 
-    const isMobile = () => window.innerWidth < 768;
+    const recordSample = (y: number) => {
+      const now = performance.now();
+      const samples = samplesRef.current;
+      samples.push({ y, t: now });
+      while (samples.length > 0 && now - samples[0].t > 120) {
+        samples.shift();
+      }
+    };
+
+    const computeVelocity = () => {
+      const samples = samplesRef.current;
+      if (samples.length < 2) return 0;
+      const first = samples[0];
+      const last = samples[samples.length - 1];
+      const dt = last.t - first.t;
+      return dt > 0 ? (last.y - first.y) / dt : 0;
+    };
 
     const handleTouchStart = (e: TouchEvent) => {
-      if (!isMobile() || e.touches.length !== 1) return;
+      if (!isMobile() || e.touches.length !== 1 || isClosingRef.current) return;
       if (sheet.scrollTop > 0) return;
-      dragStartYRef.current = e.touches[0].clientY;
+
+      // Interrupt any ongoing spring animation immediately and pick up where the sheet is.
+      stopAnimation();
+      const y = e.touches[0].clientY;
+      dragStartYRef.current = y;
+      dragStartOffsetRef.current = offsetYRef.current;
+      samplesRef.current = [{ y, t: performance.now() }];
     };
 
     const handleTouchMove = (e: TouchEvent) => {
-      if (dragStartYRef.current === null || e.touches.length !== 1) return;
-      const deltaY = e.touches[0].clientY - dragStartYRef.current;
-      if (deltaY > 0 && sheet.scrollTop <= 0) {
+      if (
+        dragStartYRef.current === null ||
+        e.touches.length !== 1 ||
+        isClosingRef.current
+      ) {
+        return;
+      }
+      const clientY = e.touches[0].clientY;
+      const rawOffset =
+        dragStartOffsetRef.current + (clientY - dragStartYRef.current);
+
+      if (sheet.scrollTop <= 0 && (rawOffset > 0 || offsetYRef.current !== 0)) {
         e.preventDefault();
-        dragOffsetYRef.current = deltaY;
-        setIsDragging(true);
-        setDragOffsetY(deltaY);
+        recordSample(clientY);
+        const dampedY =
+          rawOffset < 0 ? rawOffset * RUBBER_BAND_RESISTANCE : rawOffset;
+        applyVisuals(dampedY);
       }
     };
 
     const finishDrag = () => {
-      if (dragStartYRef.current === null) return;
-      const offset = dragOffsetYRef.current;
+      if (dragStartYRef.current === null || isClosingRef.current) return;
+      const velocity = computeVelocity();
+      const currentY = offsetYRef.current;
       dragStartYRef.current = null;
-      dragOffsetYRef.current = 0;
-      setIsDragging(false);
-      if (offset >= DISMISS_DRAG_PX) {
-        onCloseRef.current();
+      samplesRef.current = [];
+
+      // Projection: predict where the sheet would travel using release velocity.
+      const projectedY = currentY + velocity * PROJECTION_MS;
+      const shouldDismiss =
+        currentY > 0 &&
+        (projectedY >= DISMISS_DRAG_PX ||
+          (velocity >= FLICK_VELOCITY_PX_PER_MS && currentY >= 24));
+
+      if (shouldDismiss) {
+        dismissWithAnimation(velocity);
       } else {
-        setDragOffsetY(0);
+        animateSpringTo(0, velocity);
       }
     };
 
@@ -178,7 +312,7 @@ export const EditSheet: FC<Props> = ({
       sheet.removeEventListener("touchend", finishDrag);
       sheet.removeEventListener("touchcancel", finishDrag);
     };
-  }, []);
+  }, [animateSpringTo, applyVisuals, dismissWithAnimation, stopAnimation]);
 
   const handleSave = () => {
     setTitle(draftTitle);
@@ -187,7 +321,14 @@ export const EditSheet: FC<Props> = ({
     }
     if (onChangeType && draftType !== type) {
       onChangeType(draftType);
+      onClose();
+      return;
     }
+    dismissWithAnimation();
+  };
+
+  const handleDelete = () => {
+    onDelete();
     onClose();
   };
 
@@ -204,7 +345,9 @@ export const EditSheet: FC<Props> = ({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center overflow-hidden overscroll-none bg-black/50 backdrop-blur-[1px] md:items-stretch md:justify-end"
+      ref={backdropBgRef}
+      style={{ backgroundColor: `rgba(0, 0, 0, ${BACKDROP_MAX_ALPHA})` }}
+      className="fixed inset-0 z-50 flex items-end justify-center overflow-hidden overscroll-none backdrop-blur-[1px] md:items-stretch md:justify-end"
       role="dialog"
       aria-modal="true"
       aria-label={t("timer.action.edit")}
@@ -214,21 +357,11 @@ export const EditSheet: FC<Props> = ({
         type="button"
         className="absolute inset-0 cursor-default touch-none"
         aria-label={t("timer.action.cancel")}
-        onClick={onClose}
+        onClick={() => dismissWithAnimation()}
       />
       <div
         ref={sheetRef}
-        style={
-          dragOffsetY > 0
-            ? {
-                transform: `translateY(${dragOffsetY}px)`,
-                transition: isDragging ? "none" : "transform 0.2s ease-out",
-              }
-            : {
-                transition: isDragging ? "none" : "transform 0.2s ease-out",
-              }
-        }
-        className="animate-sheet-up animate-drawer-in relative z-10 flex max-h-[85dvh] w-full flex-col gap-5 overflow-y-auto overscroll-contain rounded-t-3xl bg-base-100 px-5 pb-8 pt-4 shadow-2xl md:h-full md:max-h-none md:w-96 md:rounded-l-2xl md:rounded-tr-none"
+        className="animate-sheet-up animate-drawer-in relative z-10 flex max-h-[85dvh] w-full flex-col gap-5 overflow-y-auto overscroll-contain rounded-t-3xl bg-base-100 px-5 pb-8 pt-4 shadow-2xl will-change-transform md:h-full md:max-h-none md:w-96 md:rounded-l-2xl md:rounded-tr-none"
       >
         <div className="mx-auto h-1 w-10 rounded-full bg-base-300 md:hidden" />
 
@@ -236,7 +369,7 @@ export const EditSheet: FC<Props> = ({
           <button
             type="button"
             className="btn btn-circle btn-ghost btn-sm"
-            onClick={onClose}
+            onClick={() => dismissWithAnimation()}
             aria-label={t("timer.action.cancel")}
           >
             <svg
@@ -425,10 +558,7 @@ export const EditSheet: FC<Props> = ({
           <button
             type="button"
             className="btn btn-ghost w-full rounded-2xl text-error hover:bg-error/10"
-            onClick={() => {
-              onDelete();
-              onClose();
-            }}
+            onClick={handleDelete}
           >
             {t("timer.action.delete")}
           </button>
