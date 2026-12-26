@@ -4,16 +4,15 @@ import { initReactI18next } from "react-i18next";
 import translation_en from "./en.json";
 import translation_ja from "./ja.json";
 
-export const resolveLanguage = (browserLanguage?: string): "ja" | "en" => {
-  const normalized = browserLanguage?.trim().toLowerCase() ?? "";
-  if (normalized === "ja" || normalized.startsWith("ja-")) {
-    return "ja";
-  }
-  return "en";
+const languageList = ["ja", "en"] as const;
+
+export const getSupportedLanguage = (browserLanguage: string) => {
+  const baseLanguage = browserLanguage.split("-")[0].toLowerCase();
+  return languageList.find((language) => language === baseLanguage) ?? "en";
 };
 
 const browserLanguage =
-  typeof window !== "undefined" ? window.navigator.language : undefined;
+  typeof window !== "undefined" ? window.navigator.language : "";
 
 const resources = {
   ja: {
@@ -26,7 +25,7 @@ const resources = {
 
 i18n.use(initReactI18next).init({
   resources,
-  lng: resolveLanguage(browserLanguage),
+  lng: getSupportedLanguage(browserLanguage),
   interpolation: {
     escapeValue: false,
   },
