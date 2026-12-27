@@ -68,4 +68,49 @@ describe("EditSheet accessibility", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(trigger).toHaveFocus();
   });
+
+  it("renders debate speech presets in 6m, 3m, 4m, 2m order and auto-saves changes immediately", async () => {
+    const titleAtom = atom("Speech");
+    const onChangeValue = vi.fn();
+
+    render(
+      <EditSheet
+        titleAtom={titleAtom}
+        defaultValues={{ hours: 0, minutes: 0, seconds: 0 }}
+        type="countdown"
+        onChangeValue={onChangeValue}
+        onClose={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+    );
+
+    expect(screen.getAllByRole("combobox")).toHaveLength(3);
+
+    const presetButtons = ["6m", "3m", "4m", "2m"].map((label) =>
+      screen.getByRole("button", { name: label }),
+    );
+    for (let i = 0; i < presetButtons.length - 1; i++) {
+      expect(
+        presetButtons[i].compareDocumentPosition(presetButtons[i + 1]) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    }
+
+    await userEvent.click(screen.getByRole("button", { name: "4m" }));
+    expect(onChangeValue).toHaveBeenLastCalledWith({
+      hours: 0,
+      minutes: 4,
+      seconds: 0,
+    });
+
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "timer.unit.seconds" }),
+      "30",
+    );
+    expect(onChangeValue).toHaveBeenLastCalledWith({
+      hours: 0,
+      minutes: 4,
+      seconds: 30,
+    });
+  });
 });

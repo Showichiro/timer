@@ -1,5 +1,5 @@
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
-import type { FC } from "react";
+import { type FC, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import {
   isMutedAtom,
@@ -8,9 +8,7 @@ import {
 } from "../atoms/timerControlsAtom";
 import type { TimerType } from "../hooks/useTimerList";
 
-const themes = [
-  "light",
-  "dark",
+const extraThemes = [
   "cupcake",
   "bumblebee",
   "emerald",
@@ -47,6 +45,39 @@ export const Header: FC<{ addTimer: (type: TimerType) => void }> = ({
   const [isMuted, setIsMuted] = useAtom(isMutedAtom);
   const runningCount = useAtomValue(runningTimerCountAtom);
   const setPauseAllSignal = useSetAtom(pauseAllSignalAtom);
+  const themeDetailsRef = useRef<HTMLDetailsElement>(null);
+  const themeSummaryRef = useRef<HTMLElement>(null);
+
+  const closeThemeMenu = () => {
+    if (themeDetailsRef.current) {
+      themeDetailsRef.current.open = false;
+    }
+  };
+
+  useEffect(() => {
+    const handlePointerDown = (e: PointerEvent) => {
+      const details = themeDetailsRef.current;
+      if (!details?.open) return;
+      if (e.target instanceof Node && !details.contains(e.target)) {
+        details.open = false;
+      }
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const details = themeDetailsRef.current;
+      if (e.key === "Escape" && details?.open) {
+        details.open = false;
+        themeSummaryRef.current?.focus();
+      }
+    };
+
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, []);
 
   const handlePauseAll = () => {
     if (runningCount === 0) return;
@@ -153,8 +184,9 @@ export const Header: FC<{ addTimer: (type: TimerType) => void }> = ({
             )}
           </button>
 
-          <details className="timer-theme relative">
+          <details ref={themeDetailsRef} className="timer-theme relative">
             <summary
+              ref={themeSummaryRef}
               className="btn btn-circle btn-ghost h-11 w-11 min-h-11 list-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden after:hidden"
               aria-label={t("header.menu.theme")}
               title={t("header.menu.theme")}
@@ -181,6 +213,7 @@ export const Header: FC<{ addTimer: (type: TimerType) => void }> = ({
                   type="button"
                   data-set-theme="light"
                   data-act-class="ACTIVECLASS"
+                  onClick={closeThemeMenu}
                   className="min-h-11 items-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                 >
                   {t("header.menu.theme.light")}
@@ -191,18 +224,20 @@ export const Header: FC<{ addTimer: (type: TimerType) => void }> = ({
                   type="button"
                   data-set-theme="dark"
                   data-act-class="ACTIVECLASS"
+                  onClick={closeThemeMenu}
                   className="min-h-11 items-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                 >
                   {t("header.menu.theme.dark")}
                 </button>
               </li>
               <li className="my-1 border-t border-base-300" />
-              {themes.map((val) => (
+              {extraThemes.map((val) => (
                 <li data-theme={val} key={`theme-${val}`}>
                   <button
                     type="button"
                     data-set-theme={val}
                     data-act-class="ACTIVECLASS"
+                    onClick={closeThemeMenu}
                     className="min-h-11 items-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                   >
                     {val}
