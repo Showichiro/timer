@@ -105,7 +105,7 @@ const useTimerValue = ({
   }, [isOvertimeRunning]);
 
   const remainingSeconds = toTotalSeconds({ hours, minutes, seconds });
-  const isExpired = remainingSeconds === 0;
+  const isExpired = defaultSeconds > 0 && remainingSeconds === 0;
   const isStarted = defaultSeconds > remainingSeconds || overtimeSeconds > 0;
   const isResume = !isRunning && !isExpired && isStarted;
   const isActiveRunning = isRunning || isOvertimeRunning;
@@ -167,6 +167,7 @@ const useTimerValue = ({
   }, [pauseAllSignal, isRunning, isOvertimeRunning, pause]);
 
   const handleClickStart = useCallback(() => {
+    if (defaultSecondsRef.current === 0) return;
     playClickSound();
     setOvertimeSeconds(0);
     setIsOvertimeRunning(false);

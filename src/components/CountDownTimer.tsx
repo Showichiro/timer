@@ -61,7 +61,23 @@ export const CountDownTimer: FC<TimerProps> = ({
 
   const titleText = useAtomValue(title);
   const isActiveRunning = isRunning || isOvertimeRunning;
+  const isZeroDuration =
+    defaultTimerValue.hours === 0 &&
+    defaultTimerValue.minutes === 0 &&
+    defaultTimerValue.seconds === 0;
   const isPromoted = isActiveRunning || isExpired;
+
+  const editSheet = isEditing && (
+    <EditSheet
+      titleAtom={title}
+      defaultValues={defaultTimerValue}
+      type="countdown"
+      onChangeType={onChangeType}
+      onChangeValue={handleChangeTimerValue}
+      onClose={handleClickEditCancel}
+      onDelete={onClickDelete}
+    />
+  );
 
   const handleToggle = () => {
     if (isActiveRunning) {
@@ -147,6 +163,7 @@ export const CountDownTimer: FC<TimerProps> = ({
             </div>
           </div>
         </CardWapper>
+        {editSheet}
       </div>
     );
   }
@@ -208,6 +225,7 @@ export const CountDownTimer: FC<TimerProps> = ({
             )}
             <button
               type="button"
+              disabled={isZeroDuration}
               aria-label={
                 isResume ? t("timer.action.resume") : t("timer.action.start")
               }
@@ -236,17 +254,7 @@ export const CountDownTimer: FC<TimerProps> = ({
         </div>
       </SwipeToDeleteRow>
 
-      {isEditing && (
-        <EditSheet
-          titleAtom={title}
-          defaultValues={defaultTimerValue}
-          type="countdown"
-          onChangeType={onChangeType}
-          onChangeValue={handleChangeTimerValue}
-          onClose={handleClickEditCancel}
-          onDelete={onClickDelete}
-        />
-      )}
+      {editSheet}
     </div>
   );
 };
