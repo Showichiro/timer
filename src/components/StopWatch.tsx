@@ -60,9 +60,9 @@ export const StopWatch: FC<StopWatchProps> = ({
     return (
       <div className="order-first md:col-span-1">
         <CardWapper isExpired={false} status={status}>
-          <div className="card-body gap-2 px-5 pb-4 pt-3">
+          <div className="card-body gap-2 p-4 sm:p-6">
             <div className="flex items-center justify-between gap-2">
-              <span className="truncate text-sm font-semibold opacity-75">
+              <span className="truncate text-sm font-semibold text-base-content/80">
                 {titleText || t("timer.type.stopwatch")}
               </span>
               {isStarted && (
@@ -71,12 +71,12 @@ export const StopWatch: FC<StopWatchProps> = ({
                   onClick={handleClickReset}
                   aria-label={t("timer.action.reset")}
                   title={t("timer.action.reset")}
-                  className="btn btn-circle btn-ghost btn-xs opacity-70 hover:opacity-100"
+                  className="btn btn-circle btn-ghost h-11 w-11 min-h-11 shrink-0 text-base-content/75 hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                 >
                   <svg
                     aria-hidden="true"
                     xmlns="http://www.w3.org/2000/svg"
-                    className="h-4 w-4"
+                    className="h-5 w-5"
                     fill="none"
                     viewBox="0 0 24 24"
                     stroke="currentColor"
@@ -104,7 +104,7 @@ export const StopWatch: FC<StopWatchProps> = ({
               <button
                 type="button"
                 onClick={handleClickPause}
-                className="btn btn-md btn-primary min-w-36 rounded-full font-semibold"
+                className="btn btn-primary min-h-11 min-w-36 rounded-full px-5 text-base font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
                 {t("timer.action.pause")}
               </button>
@@ -118,24 +118,24 @@ export const StopWatch: FC<StopWatchProps> = ({
   return (
     <div className="order-2 col-span-full">
       <SwipeToDeleteRow onDelete={onClickDelete}>
-        <div className="flex items-center justify-between gap-3 rounded-2xl border border-base-300/70 bg-base-100 px-4 py-2.5 transition-colors hover:border-base-content/20">
+        <div className="flex items-center justify-between gap-3 rounded-2xl border border-base-300/70 bg-base-100 px-4 py-3 transition-colors hover:border-base-content/20">
           <button
             type="button"
             onClick={() => setIsEditing(true)}
             aria-label={t("timer.action.edit")}
-            className="timer-count flex min-w-0 flex-1 flex-col items-start text-left focus-visible:outline-2 focus-visible:outline-primary"
+            className="timer-count flex min-h-11 min-w-0 flex-1 flex-col items-start justify-center rounded-lg text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
             <span
               role="timer"
               aria-label={`${hours}h ${minutes}m ${seconds}s`}
               className={clsx(
                 "font-mono text-4xl font-light leading-none tabular-nums tracking-tight sm:text-5xl",
-                isResume ? "text-base-content" : "text-base-content/60",
+                isResume ? "text-base-content" : "text-base-content/75",
               )}
             >
               {formatCompactTime(hours, minutes, seconds)}
             </span>
-            <span className="timer-title mt-1 max-w-full truncate text-xs font-medium text-base-content/55">
+            <span className="timer-title mt-1 max-w-full truncate text-sm font-medium text-base-content/75">
               {titleText || t("timer.type.stopwatch")}
             </span>
           </button>
@@ -147,12 +147,12 @@ export const StopWatch: FC<StopWatchProps> = ({
                 onClick={handleClickReset}
                 aria-label={t("timer.action.reset")}
                 title={t("timer.action.reset")}
-                className="btn btn-circle btn-ghost btn-sm text-base-content/60 hover:text-base-content"
+                className="btn btn-circle btn-ghost h-11 w-11 min-h-11 text-base-content/75 hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
                 <svg
                   aria-hidden="true"
                   xmlns="http://www.w3.org/2000/svg"
-                  className="h-4 w-4"
+                  className="h-5 w-5"
                   fill="none"
                   viewBox="0 0 24 24"
                   stroke="currentColor"
@@ -176,7 +176,7 @@ export const StopWatch: FC<StopWatchProps> = ({
               }
               onClick={handleToggle}
               className={clsx(
-                "btn btn-circle btn-md shrink-0",
+                "btn btn-circle h-12 w-12 min-h-12 shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
                 isResume
                   ? "btn-primary"
                   : "bg-base-200 text-base-content hover:btn-primary",

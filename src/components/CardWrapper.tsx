@@ -37,7 +37,7 @@ export const CardWapper: FC<{
       )}
     >
       {hasProgress && (
-        <div className="h-1.5 w-full bg-base-200" aria-hidden="true">
+        <div className="h-1 w-full bg-base-200" aria-hidden="true">
           <div
             className={clsx(
               "h-full transition-all duration-300",

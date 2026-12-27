@@ -54,12 +54,12 @@ export const Header: FC<{ addTimer: (type: TimerType) => void }> = ({
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-base-300/60 bg-base-100/90 px-3 backdrop-blur sm:px-4">
+    <header className="sticky top-0 z-40 border-b border-base-300/60 bg-base-100/90 px-4 pt-[env(safe-area-inset-top)] backdrop-blur sm:px-6">
       <div className="navbar mx-auto min-h-14 max-w-3xl px-0">
         <div className="flex flex-1 items-center gap-2">
-          <div className="whitespace-nowrap text-xl font-bold tracking-tight">
+          <h1 className="whitespace-nowrap text-xl font-bold tracking-tight">
             {t("title")}
-          </div>
+          </h1>
           {runningCount > 0 && (
             <output
               className="badge badge-primary badge-sm font-mono tabular-nums"
@@ -70,11 +70,11 @@ export const Header: FC<{ addTimer: (type: TimerType) => void }> = ({
           )}
         </div>
 
-        <div className="flex flex-none items-center gap-1.5">
+        <div className="flex flex-none items-center gap-2">
           {runningCount > 0 && (
             <button
               type="button"
-              className="btn btn-sm btn-circle btn-ghost text-warning"
+              className="btn btn-circle btn-ghost h-11 w-11 min-h-11 text-warning focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               onClick={handlePauseAll}
               aria-label={t("header.action.pauseAll")}
               title={t("header.action.pauseAll")}
@@ -94,7 +94,7 @@ export const Header: FC<{ addTimer: (type: TimerType) => void }> = ({
 
           <button
             type="button"
-            className={`btn btn-sm btn-circle ${
+            className={`btn btn-circle h-11 w-11 min-h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
               isMuted ? "btn-warning" : "btn-ghost"
             }`}
             onClick={() => setIsMuted((prev) => !prev)}
@@ -155,7 +155,7 @@ export const Header: FC<{ addTimer: (type: TimerType) => void }> = ({
 
           <details className="timer-theme relative">
             <summary
-              className="btn btn-sm btn-circle btn-ghost list-none [&::-webkit-details-marker]:hidden after:hidden"
+              className="btn btn-circle btn-ghost h-11 w-11 min-h-11 list-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden after:hidden"
               aria-label={t("header.menu.theme")}
               title={t("header.menu.theme")}
             >
@@ -181,6 +181,7 @@ export const Header: FC<{ addTimer: (type: TimerType) => void }> = ({
                   type="button"
                   data-set-theme="light"
                   data-act-class="ACTIVECLASS"
+                  className="min-h-11 items-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                 >
                   {t("header.menu.theme.light")}
                 </button>
@@ -190,6 +191,7 @@ export const Header: FC<{ addTimer: (type: TimerType) => void }> = ({
                   type="button"
                   data-set-theme="dark"
                   data-act-class="ACTIVECLASS"
+                  className="min-h-11 items-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                 >
                   {t("header.menu.theme.dark")}
                 </button>
@@ -201,6 +203,7 @@ export const Header: FC<{ addTimer: (type: TimerType) => void }> = ({
                     type="button"
                     data-set-theme={val}
                     data-act-class="ACTIVECLASS"
+                    className="min-h-11 items-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                   >
                     {val}
                   </button>
@@ -211,7 +214,7 @@ export const Header: FC<{ addTimer: (type: TimerType) => void }> = ({
 
           <button
             type="button"
-            className="timer-add btn btn-sm btn-circle btn-primary"
+            className="timer-add btn btn-circle btn-primary h-11 w-11 min-h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             onClick={() => addTimer("countdown")}
             aria-label={t("header.menu.timer.title")}
             title={t("header.menu.timer.title")}

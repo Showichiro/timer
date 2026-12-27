@@ -36,24 +36,24 @@ function App() {
       <Header addTimer={(type) => insertTimer({ type })} />
       <MainLayout>
         {timerAtomList.length === 0 ? (
-          <div className="col-span-full flex flex-col items-center justify-center rounded-2xl border border-dashed border-base-300 bg-base-100 p-10 text-center shadow-sm">
-            <h2 className="text-lg font-bold text-base-content">
+          <div className="col-span-full flex flex-col items-center justify-center rounded-2xl border border-dashed border-base-300 bg-base-100 p-8 text-center shadow-sm">
+            <h2 className="text-xl font-semibold text-base-content">
               {t("empty.title")}
             </h2>
-            <p className="mt-2 max-w-md text-sm text-base-content/70">
+            <p className="mt-2 max-w-md text-sm text-base-content/75">
               {t("empty.description")}
             </p>
-            <div className="mt-5 flex flex-wrap justify-center gap-3">
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
               <button
                 type="button"
-                className="btn btn-primary btn-sm"
+                className="btn btn-primary min-h-11 px-4"
                 onClick={() => insertTimer({ type: "countdown" })}
               >
                 {t("header.menu.timer.countdown")}
               </button>
               <button
                 type="button"
-                className="btn btn-outline btn-sm"
+                className="btn btn-outline min-h-11 px-4"
                 onClick={() => insertTimer({ type: "stopwatch" })}
               >
                 {t("header.menu.timer.stopwatch")}

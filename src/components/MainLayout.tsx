@@ -1,8 +1,8 @@
 import type { FC, ReactNode } from "react";
 
 export const MainLayout: FC<{ children: ReactNode }> = ({ children }) => (
-  <main className="mx-auto w-full max-w-3xl px-3 pb-10 pt-2 sm:px-4">
-    <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2 md:gap-3">
+  <main className="mx-auto w-full max-w-3xl px-4 pb-[calc(3rem+env(safe-area-inset-bottom))] pt-4 sm:px-6">
+    <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4">
       {children}
     </div>
   </main>

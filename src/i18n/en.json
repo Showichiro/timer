@@ -24,6 +24,7 @@
   "timer.action.reset": "Reset",
   "timer.action.resetConfirm": "Confirm?",
   "timer.action.cancel": "Cancel",
+  "timer.action.close": "Close",
   "timer.action.confirm": "Confirm",
   "timer.action.edit": "Edit time",
   "timer.action.editLocked": "Editing locked while running",

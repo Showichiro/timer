@@ -56,6 +56,13 @@ type TouchSample = { y: number; t: number };
 
 const isMobile = () => typeof window !== "undefined" && window.innerWidth < 768;
 
+const prefersReducedMotion = () =>
+  typeof window !== "undefined" &&
+  window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+const FOCUSABLE_SELECTOR =
+  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
 type Props = {
   titleAtom: PrimitiveAtom<string>;
   defaultValues?: TimerValue;
@@ -92,6 +99,7 @@ export const EditSheet: FC<Props> = ({
   const backdropRef = useRef<HTMLButtonElement>(null);
   const backdropBgRef = useRef<HTMLDivElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
 
   const dragStartYRef = useRef<number | null>(null);
   const dragStartOffsetRef = useRef(0);
@@ -164,7 +172,7 @@ export const EditSheet: FC<Props> = ({
     (initialVelocityPxPerMs = 0) => {
       if (isClosingRef.current) return;
       isClosingRef.current = true;
-      if (!isMobile()) {
+      if (!isMobile() || prefersReducedMotion()) {
         onCloseRef.current();
         return;
       }
@@ -178,9 +186,52 @@ export const EditSheet: FC<Props> = ({
 
   useEffect(() => () => stopAnimation(), [stopAnimation]);
 
+  // Move initial focus to the dialog container so touch/mouse users don't see
+  // a focus ring on the close button, while trapping keyboard Tab navigation.
+  useEffect(() => {
+    previousFocusRef.current =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    sheetRef.current?.focus({ preventScroll: true });
+
+    return () => {
+      previousFocusRef.current?.focus();
+    };
+  }, []);
+
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") dismissWithAnimation();
+      if (e.key === "Escape") {
+        dismissWithAnimation();
+        return;
+      }
+      if (e.key !== "Tab") return;
+
+      const sheet = sheetRef.current;
+      if (!sheet) return;
+      const focusables = Array.from(
+        sheet.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
+      );
+      if (focusables.length === 0) return;
+
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      const active = document.activeElement;
+
+      if (e.shiftKey) {
+        if (active === first || active === sheet || !sheet.contains(active)) {
+          e.preventDefault();
+          last.focus();
+        }
+      } else if (
+        active === last ||
+        active === sheet ||
+        !sheet.contains(active)
+      ) {
+        e.preventDefault();
+        first.focus();
+      }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
@@ -370,27 +421,29 @@ export const EditSheet: FC<Props> = ({
       <button
         ref={backdropRef}
         type="button"
+        tabIndex={-1}
         className="absolute inset-0 cursor-default touch-none"
-        aria-label={t("timer.action.cancel")}
+        aria-label={t("timer.action.close")}
         onClick={() => dismissWithAnimation()}
       />
       <div
         ref={sheetRef}
+        tabIndex={-1}
         style={
           viewportHeight !== null
             ? { maxHeight: `${Math.max(200, viewportHeight - 16)}px` }
             : undefined
         }
-        className="animate-sheet-up animate-drawer-in relative z-10 flex max-h-[85dvh] w-full flex-col gap-4 overflow-y-auto overscroll-contain rounded-t-3xl bg-base-100 px-5 pb-8 pt-4 shadow-2xl will-change-transform md:h-full md:max-h-none md:w-96 md:rounded-l-2xl md:rounded-tr-none"
+        className="animate-sheet-up animate-drawer-in relative z-10 flex max-h-[85dvh] w-full flex-col gap-4 overflow-y-auto overscroll-contain rounded-t-3xl bg-base-100 px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-4 shadow-2xl outline-none will-change-transform md:h-full md:max-h-none md:w-96 md:rounded-l-2xl md:rounded-tr-none md:p-6"
       >
         <div className="mx-auto h-1 w-10 rounded-full bg-base-300 md:hidden" />
 
-        <div className="flex items-center justify-start">
+        <div className="flex items-center justify-end">
           <button
             type="button"
-            className="btn btn-circle btn-ghost btn-sm"
+            className="btn btn-circle btn-ghost h-11 w-11 min-h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             onClick={() => dismissWithAnimation()}
-            aria-label={t("timer.action.cancel")}
+            aria-label={t("timer.action.close")}
           >
             <svg
               aria-hidden="true"
@@ -417,7 +470,10 @@ export const EditSheet: FC<Props> = ({
           onFocus={(e) => {
             const target = e.currentTarget;
             window.setTimeout(() => {
-              target.scrollIntoView({ block: "nearest", behavior: "smooth" });
+              target.scrollIntoView({
+                block: "nearest",
+                behavior: prefersReducedMotion() ? "auto" : "smooth",
+              });
             }, 150);
           }}
           onKeyDown={(e) => {
@@ -434,7 +490,7 @@ export const EditSheet: FC<Props> = ({
               ? t("timer.type.stopwatch")
               : t("timer.defaultTitle")
           }
-          className="input input-bordered w-full rounded-2xl bg-base-200/40 text-base font-medium"
+          className="input input-bordered min-h-11 w-full rounded-2xl bg-base-200/40 text-base font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         />
 
         {onChangeType && (
@@ -445,10 +501,10 @@ export const EditSheet: FC<Props> = ({
               onClick={() => {
                 if (type !== "countdown") onChangeType("countdown");
               }}
-              className={`btn btn-sm rounded-xl border-none ${
+              className={`btn min-h-11 rounded-xl border-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
                 type === "countdown"
                   ? "bg-base-100 text-base-content shadow-sm"
-                  : "btn-ghost text-base-content/60"
+                  : "btn-ghost text-base-content/75"
               }`}
             >
               {t("header.menu.timer.countdown")}
@@ -459,10 +515,10 @@ export const EditSheet: FC<Props> = ({
               onClick={() => {
                 if (type !== "stopwatch") onChangeType("stopwatch");
               }}
-              className={`btn btn-sm rounded-xl border-none ${
+              className={`btn min-h-11 rounded-xl border-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
                 type === "stopwatch"
                   ? "bg-base-100 text-base-content shadow-sm"
-                  : "btn-ghost text-base-content/60"
+                  : "btn-ghost text-base-content/75"
               }`}
             >
               {t("header.menu.timer.stopwatch")}
@@ -473,9 +529,9 @@ export const EditSheet: FC<Props> = ({
         {showCountdownFields && (
           <div className="space-y-4">
             <div className="grid grid-cols-3 gap-2">
-              <label className="flex items-center justify-center gap-1 rounded-2xl bg-base-200/70 px-2 py-2">
+              <label className="flex min-h-11 cursor-pointer items-center justify-center gap-1 rounded-2xl bg-base-200/70 px-3 py-2 focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-2">
                 <select
-                  className="select select-ghost select-sm w-full font-mono text-2xl font-bold tabular-nums focus:outline-none"
+                  className="min-h-11 w-full cursor-pointer appearance-none bg-transparent text-center font-mono text-2xl font-bold tabular-nums focus:outline-none"
                   aria-label={t("timer.unit.hours")}
                   value={value.hours}
                   onChange={(e) =>
@@ -491,11 +547,13 @@ export const EditSheet: FC<Props> = ({
                     </option>
                   ))}
                 </select>
-                <span className="text-xs opacity-60">h</span>
+                <span className="shrink-0 text-xs font-medium text-base-content/75">
+                  h
+                </span>
               </label>
-              <label className="flex items-center justify-center gap-1 rounded-2xl bg-base-200/70 px-2 py-2">
+              <label className="flex min-h-11 cursor-pointer items-center justify-center gap-1 rounded-2xl bg-base-200/70 px-3 py-2 focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-2">
                 <select
-                  className="select select-ghost select-sm w-full font-mono text-2xl font-bold tabular-nums focus:outline-none"
+                  className="min-h-11 w-full cursor-pointer appearance-none bg-transparent text-center font-mono text-2xl font-bold tabular-nums focus:outline-none"
                   aria-label={t("timer.unit.minutes")}
                   value={value.minutes}
                   onChange={(e) =>
@@ -511,11 +569,13 @@ export const EditSheet: FC<Props> = ({
                     </option>
                   ))}
                 </select>
-                <span className="text-xs opacity-60">m</span>
+                <span className="shrink-0 text-xs font-medium text-base-content/75">
+                  m
+                </span>
               </label>
-              <label className="flex items-center justify-center gap-1 rounded-2xl bg-base-200/70 px-2 py-2">
+              <label className="flex min-h-11 cursor-pointer items-center justify-center gap-1 rounded-2xl bg-base-200/70 px-3 py-2 focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-2">
                 <select
-                  className="select select-ghost select-sm w-full font-mono text-2xl font-bold tabular-nums focus:outline-none"
+                  className="min-h-11 w-full cursor-pointer appearance-none bg-transparent text-center font-mono text-2xl font-bold tabular-nums focus:outline-none"
                   aria-label={t("timer.unit.seconds")}
                   value={value.seconds}
                   onChange={(e) =>
@@ -531,7 +591,9 @@ export const EditSheet: FC<Props> = ({
                     </option>
                   ))}
                 </select>
-                <span className="text-xs opacity-60">s</span>
+                <span className="shrink-0 text-xs font-medium text-base-content/75">
+                  s
+                </span>
               </label>
             </div>
 
@@ -542,7 +604,8 @@ export const EditSheet: FC<Props> = ({
                   <button
                     key={preset.label}
                     type="button"
-                    className={`btn btn-sm font-mono tabular-nums ${
+                    aria-pressed={isSelected}
+                    className={`btn min-h-11 font-mono text-sm tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
                       isSelected ? "btn-primary" : "btn-outline border-base-300"
                     }`}
                     onClick={() => applyTotal(preset.seconds)}
@@ -558,7 +621,7 @@ export const EditSheet: FC<Props> = ({
                 <button
                   key={adj.label}
                   type="button"
-                  className="btn btn-xs btn-soft font-mono tabular-nums"
+                  className="btn btn-soft min-h-11 font-mono text-sm tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                   onClick={() => handleAdjust(adj.delta)}
                 >
                   {adj.label}
@@ -571,7 +634,7 @@ export const EditSheet: FC<Props> = ({
         <div className="mt-auto pt-2">
           <button
             type="button"
-            className="btn btn-ghost w-full rounded-2xl text-error hover:bg-error/10"
+            className="btn btn-ghost min-h-11 w-full rounded-2xl text-error hover:bg-error/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-error"
             onClick={handleDelete}
           >
             {t("timer.action.delete")}

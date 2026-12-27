@@ -50,9 +50,9 @@ export const Count: FC<Props> = ({
         )}
       >
         <span>{pad2(hours)}</span>
-        <span className="mx-0.5 opacity-60">:</span>
+        <span className="mx-1 opacity-75">:</span>
         <span>{pad2(minutes)}</span>
-        <span className="mx-0.5 opacity-60">:</span>
+        <span className="mx-1 opacity-75">:</span>
         <span>{pad2(seconds)}</span>
       </span>
       {overtimeSeconds > 0 && (

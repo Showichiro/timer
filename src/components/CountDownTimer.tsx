@@ -89,27 +89,63 @@ export const CountDownTimer: FC<TimerProps> = ({
     }
   };
 
+  const alertBadgeLabel =
+    isOvertimeRunning && status === "expired"
+      ? t("timer.status.overtime")
+      : status === "expired"
+        ? t("timer.status.expired")
+        : status === "warning"
+          ? t("timer.status.warning")
+          : null;
+
   if (isPromoted) {
     return (
       <div className="order-first md:col-span-1">
         <CardWapper isExpired={isExpired} status={status} progress={progress}>
-          <div className="card-body gap-2 px-5 pb-4 pt-3">
+          <div className="card-body gap-2 p-4 sm:p-6">
             <div className="flex items-center justify-between gap-2">
-              <span className="truncate text-sm font-semibold opacity-75">
-                {titleText || t("timer.defaultTitle")}
-              </span>
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="truncate text-sm font-semibold text-base-content/80">
+                  {titleText || t("timer.defaultTitle")}
+                </span>
+                {alertBadgeLabel && (
+                  <span
+                    className={clsx(
+                      "badge badge-sm shrink-0 gap-1 font-semibold",
+                      status === "expired" ? "badge-error" : "badge-warning",
+                    )}
+                  >
+                    <svg
+                      aria-hidden="true"
+                      xmlns="http://www.w3.org/2000/svg"
+                      className="h-3.5 w-3.5"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth="2.2"
+                        d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"
+                      />
+                    </svg>
+                    {alertBadgeLabel}
+                  </span>
+                )}
+              </div>
               {isStarted && (
                 <button
                   type="button"
                   onClick={handleClickReset}
                   aria-label={t("timer.action.reset")}
                   title={t("timer.action.reset")}
-                  className="btn btn-circle btn-ghost btn-xs opacity-70 hover:opacity-100"
+                  className="btn btn-circle btn-ghost h-11 w-11 min-h-11 shrink-0 text-base-content/75 hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                 >
                   <svg
                     aria-hidden="true"
                     xmlns="http://www.w3.org/2000/svg"
-                    className="h-4 w-4"
+                    className="h-5 w-5"
                     fill="none"
                     viewBox="0 0 24 24"
                     stroke="currentColor"
@@ -150,7 +186,7 @@ export const CountDownTimer: FC<TimerProps> = ({
                       : t("timer.action.reset")
                 }
                 className={clsx(
-                  "btn btn-md min-w-36 rounded-full font-semibold",
+                  "btn min-h-11 min-w-36 rounded-full px-5 text-base font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
                   isExpired ? "btn-error" : "btn-primary",
                 )}
               >
@@ -171,19 +207,19 @@ export const CountDownTimer: FC<TimerProps> = ({
   return (
     <div className="order-2 col-span-full">
       <SwipeToDeleteRow onDelete={onClickDelete}>
-        <div className="flex items-center justify-between gap-3 rounded-2xl border border-base-300/70 bg-base-100 px-4 py-2.5 transition-colors hover:border-base-content/20">
+        <div className="flex items-center justify-between gap-3 rounded-2xl border border-base-300/70 bg-base-100 px-4 py-3 transition-colors hover:border-base-content/20">
           <button
             type="button"
             onClick={handleClickCount}
             aria-label={t("timer.action.edit")}
-            className="timer-count flex min-w-0 flex-1 flex-col items-start text-left focus-visible:outline-2 focus-visible:outline-primary"
+            className="timer-count flex min-h-11 min-w-0 flex-1 flex-col items-start justify-center rounded-lg text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
             <span
               role="timer"
               aria-label={`${currentValue.hours}h ${currentValue.minutes}m ${currentValue.seconds}s`}
               className={clsx(
                 "font-mono text-4xl font-light leading-none tabular-nums tracking-tight sm:text-5xl",
-                isResume ? "text-base-content" : "text-base-content/60",
+                isResume ? "text-base-content" : "text-base-content/75",
               )}
             >
               {formatCompactTime(
@@ -192,7 +228,7 @@ export const CountDownTimer: FC<TimerProps> = ({
                 currentValue.seconds,
               )}
             </span>
-            <span className="timer-title mt-1 max-w-full truncate text-xs font-medium text-base-content/55">
+            <span className="timer-title mt-1 max-w-full truncate text-sm font-medium text-base-content/75">
               {titleText || t("timer.defaultTitle")}
             </span>
           </button>
@@ -204,12 +240,12 @@ export const CountDownTimer: FC<TimerProps> = ({
                 onClick={handleClickReset}
                 aria-label={t("timer.action.reset")}
                 title={t("timer.action.reset")}
-                className="btn btn-circle btn-ghost btn-sm text-base-content/60 hover:text-base-content"
+                className="btn btn-circle btn-ghost h-11 w-11 min-h-11 text-base-content/75 hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
                 <svg
                   aria-hidden="true"
                   xmlns="http://www.w3.org/2000/svg"
-                  className="h-4 w-4"
+                  className="h-5 w-5"
                   fill="none"
                   viewBox="0 0 24 24"
                   stroke="currentColor"
@@ -234,7 +270,7 @@ export const CountDownTimer: FC<TimerProps> = ({
               }
               onClick={handleToggle}
               className={clsx(
-                "btn btn-circle btn-md shrink-0",
+                "btn btn-circle h-12 w-12 min-h-12 shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
                 isResume
                   ? "btn-primary"
                   : "bg-base-200 text-base-content hover:btn-primary",

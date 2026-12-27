@@ -24,6 +24,7 @@
   "timer.action.reset": "リセット",
   "timer.action.resetConfirm": "確定?",
   "timer.action.cancel": "キャンセル",
+  "timer.action.close": "閉じる",
   "timer.action.confirm": "確定",
   "timer.action.edit": "時間を変更",
   "timer.action.editLocked": "稼働中は時間変更ロック中",

@@ -13,6 +13,10 @@ const MIN_DELETE_TRIGGER_PX = 220;
 const DELETE_TRIGGER_RATIO = 0.6;
 const COLLAPSE_DURATION_MS = 220;
 
+const prefersReducedMotion = () =>
+  typeof window !== "undefined" &&
+  window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
 type Props = {
   children: ReactNode;
   onDelete: () => void;
@@ -44,6 +48,11 @@ export const SwipeToDeleteRow: FC<Props> = ({ children, onDelete }) => {
   const triggerDelete = useCallback(() => {
     if (deletedRef.current) return;
     deletedRef.current = true;
+
+    if (prefersReducedMotion()) {
+      onDelete();
+      return;
+    }
 
     const wrapper = wrapperRef.current;
     if (wrapper) {
