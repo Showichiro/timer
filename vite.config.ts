@@ -16,29 +16,43 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: "autoUpdate",
+      includeAssets: ["favicon.svg", "apple-touch-icon.png"],
       workbox: {
         globPatterns: ["**/*.{js,css,html,ico,png,svg,mp3}"],
+        globIgnores: ["og-image.png"],
       },
       devOptions: {
         enabled: true,
       },
       manifest: {
-        name: "Timer",
+        name: "タイマー",
         description:
-          "Countdown timer application. You can set as many timers as you want. The timers are stored, so they are not lost even if you close the browser.",
-        short_name: "Timer",
+          "形式を問わず使えるディベート・進行管理向け複数タイマー。カウントダウンやストップウォッチを複数同時に計測でき、設定はブラウザに自動保存されます。",
+        short_name: "タイマー",
         lang: "ja",
-        start_url: "index.html",
+        theme_color: "#f7f7f5",
+        background_color: "#f7f7f5",
+        display: "standalone",
+        start_url: "/timer/",
+        scope: "/timer/",
         icons: [
           {
-            src: "icon.png",
-            sizes: "512x512",
+            src: "pwa-192x192.png",
+            sizes: "192x192",
+            type: "image/png",
             purpose: "any",
           },
           {
-            src: "icon-mini.png",
-            sizes: "192x192",
+            src: "pwa-512x512.png",
+            sizes: "512x512",
+            type: "image/png",
             purpose: "any",
+          },
+          {
+            src: "pwa-maskable-512x512.png",
+            sizes: "512x512",
+            type: "image/png",
+            purpose: "maskable",
           },
         ],
       },

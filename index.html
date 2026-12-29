@@ -1,14 +1,61 @@
 <!DOCTYPE html>
-<html lang="ja" data-theme="light">
+<html lang="ja" data-theme="light" prefix="og: https://ogp.me/ns#">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg" href="/icon.svg" sizes="16x16" />
-    <link rel="icon" type="image/svg" href="/icon.svg" sizes="32x32" />
-    <link rel="icon" type="image/svg" href="/icon.svg" sizes="96x96" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="description" lang="ja" content="自由にタイマーの数や時間を設定できるタイマーです。設定したタイマーは自動で保存されるのでブラウザを閉じて再度開いても同じタイマーを起動することが出来ます。">
-    <meta name="description" lang="en" content="Countdown timer application. You can set as many timers as you want. The timers are stored, so they are not lost even if you close the browser.">
-    <title>タイマー</title>
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
+    <title>タイマー — 複数タイマー管理</title>
+    <meta
+      name="description"
+      content="形式を問わず使えるディベート・進行管理向け複数タイマー。カウントダウンやストップウォッチを複数同時に計測でき、設定はブラウザに自動保存されます。"
+    />
+    <meta name="theme-color" content="#f7f7f5" />
+    <link rel="canonical" href="https://showichiro.github.io/timer/" />
+
+    <!-- Icons -->
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/pwa-192x192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="ja_JP" />
+    <meta property="og:site_name" content="タイマー" />
+    <meta property="og:title" content="タイマー — 形式を問わず使える複数タイマー" />
+    <meta
+      property="og:description"
+      content="形式を問わず使えるディベート・進行管理向け複数タイマー。カウントダウンやストップウォッチを複数同時に計測でき、設定はブラウザに自動保存されます。"
+    />
+    <meta property="og:url" content="https://showichiro.github.io/timer/" />
+    <meta
+      property="og:image"
+      content="https://showichiro.github.io/timer/og-image.png"
+    />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="ライトテーマのタイマーアプリの画面プレビュー。稼働中の立論タイマー（04:00）、残りわずかで一時停止中の準備時間タイマー（01:12）、待機中の質疑タイマー（02:00）が表示されている。"
+    />
+
+    <!-- Twitter / X Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="タイマー — 形式を問わず使える複数タイマー" />
+    <meta
+      name="twitter:description"
+      content="形式を問わず使えるディベート・進行管理向け複数タイマー。カウントダウンやストップウォッチを複数同時に計測でき、設定はブラウザに自動保存されます。"
+    />
+    <meta
+      name="twitter:image"
+      content="https://showichiro.github.io/timer/og-image.png"
+    />
+    <meta
+      name="twitter:image:alt"
+      content="ライトテーマのタイマーアプリの画面プレビュー。稼働中の立論タイマー（04:00）、残りわずかで一時停止中の準備時間タイマー（01:12）、待機中の質疑タイマー（02:00）が表示されている。"
+    />
   </head>
   <body>
     <div id="root"></div>
