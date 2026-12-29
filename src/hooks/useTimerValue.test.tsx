@@ -1,6 +1,8 @@
 import { atom, createStore, Provider } from "jotai";
 import type { ReactNode } from "react";
-import { act, renderHook } from "../test/test-utils";
+import { CountDownTimer } from "../components/CountDownTimer";
+import "../i18n/configs";
+import { act, render, renderHook, screen } from "../test/test-utils";
 import type { Timer } from "./useTimerList";
 import useTimerValue from "./useTimerValue";
 
@@ -79,4 +81,43 @@ describe("countdown lifecycle", () => {
     expect(result.current.timerValue.isEditing).toBe(false);
     expect(result.current.timerValue.isRunning).toBe(false);
   });
+
+  it("still plays time-up sound after the card promotes into the active layout", () => {
+    const timerAtom = atom<Timer>({
+      title: "tea",
+      type: "countdown",
+      timerValue: { hours: 0, minutes: 0, seconds: 2 },
+    });
+    const store = createStore();
+    const click = vi.fn();
+    const expire = vi.fn();
+
+    render(
+      <Provider store={store}>
+        <CountDownTimer
+          timerAtom={timerAtom}
+          onClickDelete={() => {}}
+          playClickSound={click}
+          playTimeUpSound={expire}
+        />
+      </Provider>,
+    );
+
+    act(() => screen.getByRole("button", { name: "Start" }).click());
+    expect(click).toHaveBeenCalledOnce();
+    // Promoted running layout replaces the compact start control.
+    expect(screen.getByRole("button", { name: "Pause" })).toBeInTheDocument();
+
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+
+    expect(expire).toHaveBeenCalledOnce();
+    // Promotion + overtime keep the card mounted after expiry.
+    expect(
+      screen.getByRole("button", { name: "Stop overtime" }),
+    ).toBeInTheDocument();
+  });
 });
+
+

@@ -84,16 +84,21 @@ const useTimerValue = ({
   const [overtimeSeconds, setOvertimeSeconds] = useState(0);
   const [isOvertimeRunning, setIsOvertimeRunning] = useState(false);
 
+  // Keep a stable onExpire for react-timer-hook; always call the latest play fn.
+  const playTimeUpSoundRef = useRef(playTimeUpSound);
+  playTimeUpSoundRef.current = playTimeUpSound;
+  const handleExpire = useCallback(() => {
+    playTimeUpSoundRef.current();
+    if (defaultSecondsRef.current > 0) {
+      setIsOvertimeRunning(true);
+    }
+  }, []);
+
   const { hours, minutes, seconds, isRunning, pause, start, restart, resume } =
     useTimer({
       expiryTimestamp: convertTimerValueToTimeStamp(defaultTimerValue),
       autoStart: false,
-      onExpire: () => {
-        playTimeUpSound();
-        if (defaultSecondsRef.current > 0) {
-          setIsOvertimeRunning(true);
-        }
-      },
+      onExpire: handleExpire,
     });
 
   useEffect(() => {

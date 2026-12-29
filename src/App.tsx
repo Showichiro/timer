@@ -1,5 +1,5 @@
 import { useAtomValue } from "jotai";
-import { useEffect } from "react";
+import { useCallback, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { themeChange } from "theme-change";
 import { isMutedAtom } from "./atoms/timerControlsAtom";
@@ -22,12 +22,19 @@ function App() {
 
   const {
     audio: clickSoundAudio,
-    control: { play: playClickSound },
+    control: { play: playClick },
   } = useClickSound(isMuted);
   const {
     audio: timeupSoundAudio,
-    control: { play: playTimeUpSound },
+    control: { play: playTimeUpSound, unlock: unlockTimeUpSound },
   } = useTimeUpSound(isMuted);
+
+  // Unlock the alarm element on every click gesture so async expiry playback
+  // is not blocked by browser autoplay policy (separate <audio> elements).
+  const playClickSound = useCallback(() => {
+    unlockTimeUpSound();
+    playClick();
+  }, [playClick, unlockTimeUpSound]);
 
   return (
     <div className="min-h-dvh bg-base-200/40">
