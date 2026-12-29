@@ -1,35 +1,44 @@
-import { atom } from "jotai";
+import { atom, type PrimitiveAtom } from "jotai";
 import { useState } from "react";
 import { render, screen, userEvent } from "../test/test-utils";
+import type { TimerValue } from "../types/TimerValue";
 import { EditSheet } from "./EditSheet";
+
+const EditSheetHarness = ({
+  titleAtom,
+  onChangeValue,
+}: {
+  titleAtom: PrimitiveAtom<string>;
+  onChangeValue: (value: TimerValue) => void;
+}) => {
+  const [open, setOpen] = useState(false);
+  return (
+    <div>
+      <button type="button" onClick={() => setOpen(true)}>
+        Open edit
+      </button>
+      {open && (
+        <EditSheet
+          titleAtom={titleAtom}
+          defaultValues={{ hours: 0, minutes: 6, seconds: 0 }}
+          type="countdown"
+          onChangeValue={onChangeValue}
+          onClose={() => setOpen(false)}
+          onDelete={vi.fn()}
+        />
+      )}
+    </div>
+  );
+};
 
 describe("EditSheet accessibility", () => {
   it("moves focus into the dialog, traps Tab navigation, and restores focus on close", async () => {
     const titleAtom = atom("Speech");
     const onChangeValue = vi.fn();
 
-    const Harness = () => {
-      const [open, setOpen] = useState(false);
-      return (
-        <div>
-          <button type="button" onClick={() => setOpen(true)}>
-            Open edit
-          </button>
-          {open && (
-            <EditSheet
-              titleAtom={titleAtom}
-              defaultValues={{ hours: 0, minutes: 6, seconds: 0 }}
-              type="countdown"
-              onChangeValue={onChangeValue}
-              onClose={() => setOpen(false)}
-              onDelete={vi.fn()}
-            />
-          )}
-        </div>
-      );
-    };
-
-    render(<Harness />);
+    render(
+      <EditSheetHarness titleAtom={titleAtom} onChangeValue={onChangeValue} />,
+    );
 
     const trigger = screen.getByRole("button", { name: "Open edit" });
     await userEvent.click(trigger);
