@@ -14,14 +14,14 @@ Countdown / Stopwatch timer application. You can set as many timers as you want.
 
 ### requirement
 
-Use Node.js 24 LTS (the exact version is in `.node-version`) and pnpm 12.8.1.
+Use Node.js 24 LTS (the exact version is in `.node-version`) and pnpm 12.31.0.
 Install Node from [nodejs.org](https://nodejs.org/), then install the pinned package manager:
 
 ```shell
-npm install --global pnpm@12.8.1
+npm install --global pnpm@12.31.0
 ```
 
-For a bootstrap without a global pnpm installation, use `npm exec --yes --package=pnpm@12.8.1 -- pnpm <command>` with the same commands below.
+For a bootstrap without a global pnpm installation, use `npm exec --yes --package=pnpm@12.31.0 -- pnpm <command>` with the same commands below.
 
 ### Dev server
 
