@@ -6,7 +6,8 @@ import type { TimerValue } from "../types/TimerValue";
  * @returns The function `getTimerFromUrl` returns a value of type `TimerValue` or `null`.
  */
 export const getTimerFromUrl = (): TimerValue | null => {
-  const url = window.location.href.split("/").slice(-1)[0];
+  const path = new URL(window.location.href).pathname.replace(/\/$/, "");
+  const url = path.split("/").at(-1);
   if (url) {
     // paramが0埋めあり2桁の数字のとき
     if (url.match(/^[0-9]{1,2}$/)) {

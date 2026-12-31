@@ -8,7 +8,7 @@ Countdown / Stopwatch timer application. You can set as many timers as you want.
 
 ## production
 
-[Production Environment](https://showichiro.github.io/timer/)
+[Production Environment](https://timer.showichiro.dev/)
 
 ## development
 
@@ -50,6 +50,6 @@ pnpm check
 
 ### Validation
 
-Run `pnpm type-check`, `pnpm check:ci`, `pnpm test --run`, `pnpm coverage`, `pnpm build`, and `pnpm build-storybook`. The app remains deployed at `/timer/` and uses local storage for saved timers.
+Run `pnpm type-check`, `pnpm check:ci`, `pnpm test --run`, `pnpm coverage`, `pnpm build`, and `pnpm build-storybook`. The app is deployed at `https://timer.showichiro.dev/` and uses local storage for saved timers.
 
 See [the migration report](docs/toolchain-migration.md) for dependency versions and migration evidence.

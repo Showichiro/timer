@@ -2,7 +2,7 @@ import { act, render, screen } from "../test/test-utils";
 import { useSound } from "./useSound";
 
 const Sound = ({ muted = false }: { muted?: boolean }) => {
-  const { audio, control } = useSound("/timer/clickSound.mp3", muted);
+  const { audio, control } = useSound("/clickSound.mp3", muted);
   return (
     <>
       {audio}

@@ -33,8 +33,8 @@ export default defineConfig({
         theme_color: "#f7f7f5",
         background_color: "#f7f7f5",
         display: "standalone",
-        start_url: "/timer/",
-        scope: "/timer/",
+        start_url: "/",
+        scope: "/",
         icons: [
           {
             src: "pwa-192x192.png",
@@ -58,7 +58,7 @@ export default defineConfig({
       },
     }),
   ],
-  base: "/timer/",
+  base: "/",
   build: {
     sourcemap: true,
     rolldownOptions: {

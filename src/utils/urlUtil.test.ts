@@ -7,6 +7,27 @@ describe("getTimerFromUrl", () => {
 
   const url = "https://example.com";
 
+  it("should parse root-domain timer paths", () => {
+    for (const [path, expected] of [
+      ["/6", { hours: 0, minutes: 6, seconds: 0 }],
+      ["/4:30", { hours: 0, minutes: 4, seconds: 30 }],
+      ["/1:00:00", { hours: 1, minutes: 0, seconds: 0 }],
+    ] as const) {
+      vi.spyOn(window, "location", "get").mockReturnValue({
+        href: `${url}${path}`,
+      } as Window["location"]);
+      expect(getTimerFromUrl()).toStrictEqual(expected);
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("should continue to parse timer paths with the legacy prefix", () => {
+    vi.spyOn(window, "location", "get").mockReturnValue({
+      href: `${url}/timer/6`,
+    } as Window["location"]);
+    expect(getTimerFromUrl()).toStrictEqual({ hours: 0, minutes: 6, seconds: 0 });
+  });
+
   it("should return the timer value from the url (1)", () => {
     vi.spyOn(window, "location", "get").mockReturnValue({
       href: `${url}/1`,
